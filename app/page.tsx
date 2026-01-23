@@ -1,39 +1,42 @@
-import Hero from '@/components/sections/Hero';
-import Categories from '@/components/sections/Categories';
-import HeroTwo from '@/components/sections/HeroTwo';
-import JustForYou from '@/components/sections/JustForYou';
-import Newsletter from '@/components/sections/Newsletter';
-import TrendingNow from '@/components/sections/TrendingNow';
-import ServiceHighlights from '@/components/sections/ServiceHighlights';
-import Header from '@/components/shared/Header';
-import Footer from '@/components/shared/Footer';
-import BestDeals from '@/components/sections/BestDeals';
+import { redirect } from 'next/navigation';
+import { headers } from 'next/headers';
 import prisma from '@/lib/prisma';
+import HomeContent from '@/components/HomeContent';
+import { verifySession } from '@/lib/auth-middleware';
+import { NextRequest } from 'next/server';
 
 export default async function Home() {
+  // Create a mock NextRequest to verify session
+  const headersList = await headers();
+  const mockRequest = {
+    cookies: {
+      get: (name: string) => {
+        const cookieHeader = headersList.get('cookie');
+        if (!cookieHeader) return undefined;
+        
+        const cookies = cookieHeader.split(';').map(c => c.trim());
+        const found = cookies.find(c => c.startsWith(`${name}=`));
+        if (!found) return undefined;
+        
+        return {
+          name,
+          value: found.split('=')[1]
+        };
+      }
+    }
+  } as any;
+
+  // Get session to check if user is admin
+  const user = await verifySession(mockRequest);
+
+  // Redirect admin users to admin dashboard
+  if (user?.role === 'ADMIN') {
+    redirect('/admin/dashboard');
+  }
+
+  // Fetch products and categories for regular users and guests
   const products = await prisma.product.findMany();
   const categories = await prisma.category.findMany();
 
-  return (
-    <>
-      <Header />
-      <main>
-        <Hero />
-        <div className="space-y-[50px] md:space-y-20 lg:space-y-[120px] mt-[50px] md:mt-20 lg:mt-[120px]">
-          <Categories categories={categories} />
-          <BestDeals products={products} />
-        </div>
-        <div className="mt-[50px] md:mt-20 lg:mt-[120px]">
-          <HeroTwo />
-        </div>
-        <div className="space-y-[50px] md:space-y-20 lg:space-y-[120px] mt-[50px] md:mt-20 lg:mt-[120px]">
-          <JustForYou products={products} categories={categories} />
-          <Newsletter />
-          <TrendingNow />
-          <ServiceHighlights />
-        </div>
-      </main>
-      <Footer />
-    </>
-  );
+  return <HomeContent products={products} categories={categories} />;
 }

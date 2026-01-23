@@ -1,5 +1,6 @@
 import { Category } from "@/app/generated/prisma/client";
 import Image from "next/image";
+import Link from "next/link";
 
 export default function Categories({ categories }: { categories: Category[] }) {
     return (
@@ -7,8 +8,9 @@ export default function Categories({ categories }: { categories: Category[] }) {
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-8 gap-4 sm:gap-6 md:gap-8">
 
                 {categories.length > 0 && categories.map((category, index) => (
-                    <div
+                    <Link
                         key={index}
+                        href={`/category/${category.id}`}
                         className="group flex flex-col items-center text-center space-y-3 sm:space-y-4 cursor-pointer transition-transform duration-300 hover:scale-105"
                     >
                         {/* Optimized Image */}
@@ -26,7 +28,7 @@ export default function Categories({ categories }: { categories: Category[] }) {
                         <h3 className="text-xs sm:text-sm md:text-base font-semibold text-gray-900 group-hover:text-gray-700 transition-colors">
                             {category.name}
                         </h3>
-                    </div>
+                    </Link>
                 ))}
 
             </div>

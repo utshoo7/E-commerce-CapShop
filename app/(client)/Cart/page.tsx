@@ -14,7 +14,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAppSelector, useAppDispatch } from "@/store/hooks";
 import { increaseQty, decreaseQty, removeFromCart } from "@/store/cartSlice";
-
+import { addToCompare } from "@/store/compareSlice";
+import { Toaster, toast } from "sonner";
+import prisma from "@/lib/prisma";
 
 const images = [
     "/assets/image/payment/AMEX.webp",
@@ -36,6 +38,10 @@ export default function Cart() {
     const dispatch = useAppDispatch();
     const router = useRouter();
     const cartItems = useAppSelector((state) => state.cart.items);
+    const compareItems = useAppSelector((state) => state.compare.items);
+
+    // Hydration fix
+    const [isMounted, setIsMounted] = useState(false);
 
     // Coupon and shipping state
     const [open, setOpen] = useState(false);
@@ -43,6 +49,11 @@ export default function Cart() {
     const [dropdownOpen, setDropdownOpen] = useState(false);
     const [selectedItems, setSelectedItems] = useState<number[]>([]);
     const checkoutSelectionKey = "checkoutSelection";
+
+    // Ensure component only renders after hydration
+    useEffect(() => {
+        setIsMounted(true);
+    }, []);
 
     useEffect(() => {
         if (selectedItems.length === 0) return;
@@ -109,8 +120,14 @@ export default function Cart() {
     return (
         <main>
             {/* Active Step = 0 */}
+            <Toaster position="top-right" richColors />
             <ShoppingStep steps={steps} activeStep={0} />
             {/* CART PAGE */}
+            {!isMounted ? (
+                <section className="maincart-wrapper text-slate-800 mt-10 md:mt-20 min-h-screen flex items-center justify-center">
+                    <p className="text-gray-500">Loading...</p>
+                </section>
+            ) : (
             <section className="maincart-wrapper text-slate-800 mt-10 md:mt-20">
                 <div className="container mx-auto px-4 sm:px-0">
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-16">
@@ -211,11 +228,83 @@ export default function Cart() {
                                                 {/* ACTIONS */}
                                                 <div className="mt-4 flex items-center justify-between">
                                                     <div className="flex items-center gap-3 text-slate-500">
-                                                        <button className="icon-btn p-1"><FaRegHeart /></button>
-                                                        <button className="icon-btn p-1"><GoArrowSwitch /></button>
+                                                        <button 
+                                                            className="icon-btn p-1 hover:text-blue-500 transition-colors cursor-pointer"
+                                                            onClick={async () => {
+                                                                const isInCompare = compareItems.some((comp) => comp.id === item.id);
+                                                                
+                                                                if (isInCompare) {
+                                                                  toast.error(`${item.name} is already in compare!`, {
+                                                                    duration: 3000,
+                                                                  });
+                                                                } else if (compareItems.length >= 5) {
+                                                                  toast.error('You can only compare up to 5 products at a time!', {
+                                                                    duration: 3000,
+                                                                  });
+                                                                } else {
+                                                                  try {
+                                                                    // Fetch full product data from database
+                                                                    const response = await fetch(`/api/products/${item.id}`);
+                                                                    if (response.ok) {
+                                                                      const productData = await response.json();
+                                                                      dispatch(addToCompare({
+                                                                        id: productData.id,
+                                                                        name: productData.name,
+                                                                        price: productData.price,
+                                                                        image: productData.image || undefined,
+                                                                        oldPrice: productData.originalPrice,
+                                                                        stock: productData.stock > 0 ? 'In stock' : 'Out of stock',
+                                                                        rating: productData.rating || 4.5,
+                                                                        fabric: productData.fabric || 'Premium Cotton',
+                                                                        colors: productData.colors || ['Black', 'White', 'Blue'],
+                                                                        weight: productData.weight || '200g',
+                                                                        brand: productData.brand || 'Premium Brand',
+                                                                      }));
+                                                                      toast.success(`${item.name} added to compare!`, {
+                                                                        description: `৳${item.price}`,
+                                                                        duration: 3000,
+                                                                      });
+                                                                    } else {
+                                                                      // Fallback if API fails - still add to compare with available data
+                                                                      dispatch(addToCompare({
+                                                                        id: item.id,
+                                                                        name: item.name,
+                                                                        price: item.price,
+                                                                        image: item.image || undefined,
+                                                                        stock: 'In stock',
+                                                                      }));
+                                                                      toast.success(`${item.name} added to compare!`, {
+                                                                        description: `৳${item.price}`,
+                                                                        duration: 3000,
+                                                                      });
+                                                                    }
+                                                                  } catch (error) {
+                                                                    console.error('Error fetching product data:', error);
+                                                                    // Fallback
+                                                                    dispatch(addToCompare({
+                                                                      id: item.id,
+                                                                      name: item.name,
+                                                                      price: item.price,
+                                                                      image: item.image || undefined,
+                                                                      stock: 'In stock',
+                                                                    }));
+                                                                    toast.success(`${item.name} added to compare!`, {
+                                                                      description: `৳${item.price}`,
+                                                                      duration: 3000,
+                                                                    });
+                                                                  }
+                                                                }
+                                                            }}
+                                                            title="Add to Compare"
+                                                            type="button"
+                                                        >
+                                                            <GoArrowSwitch />
+                                                        </button>
                                                         <button
-                                                            className="icon-btn p-1 hover:text-red-500 transition-colors"
+                                                            className="icon-btn p-1 hover:text-red-500 transition-colors cursor-pointer"
                                                             onClick={() => dispatch(removeFromCart(item.id))}
+                                                            title="Remove from Cart"
+                                                            type="button"
                                                         >
                                                             <RiDeleteBin5Fill />
                                                         </button>
@@ -403,8 +492,9 @@ export default function Cart() {
                     </div>
                 </div>
             </section>
+            )}
             {/* RELATED PRODUCTS */}
-            <RelatedProduct />
+            {isMounted && <RelatedProduct products={[]} />}
         </main>
     );
 }

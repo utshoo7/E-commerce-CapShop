@@ -36,13 +36,12 @@ export default function Hero() {
                         </h2>
 
                         <p className="mt-2.5 sm:mt-4 md:mt-6 text-sm sm:text-base md:text-lg text-gray-500 leading-relaxed max-w-prose text-left">
-                            All eyes are on Bata as Sneaker Fest 2025 has already swept the nation off its feet in style!
-                            This isn&apos;t just an electrifying event with a debut in 2019, it&apos;s a celebration.
+                            Discover our exclusive New Era Halloween cap collection with stunning designs and premium quality. Whether you're looking for the perfect statement piece or everyday style, our curated selection offers something for everyone. Experience the perfect blend of comfort and fashion.
                         </p>
 
                         <div className="mt-4 sm:mt-6 md:mt-8">
                             <Link
-                                href="#"
+                                href="/ShopOne"
                                 className="inline-flex items-center justify-center bg-gray-900 hover:bg-gray-800 text-white text-sm sm:text-base font-semibold px-6 sm:px-8 py-2.5 sm:py-3 md:py-3.5 shadow-md hover:shadow-lg transition-all duration-200 uppercase tracking-wide"
                             >
                                 SHOP NOW

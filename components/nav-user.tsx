@@ -29,31 +29,67 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import { useRouter } from "next/navigation";
-import { signOut, useSession } from "@/lib/auth-client";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
+interface AdminData {
+  id: string;
+  name: string;
+  email: string;
+  image?: string;
+}
 
 export function NavUser() {
   const { isMobile } = useSidebar()
   const router = useRouter();
-  const { data: session, isPending } = useSession();
+  const [admin, setAdmin] = useState<AdminData | null>(null);
+  const [isPending, setIsPending] = useState(true);
 
   useEffect(() => {
-    if (!isPending && !session?.user) {
+    const fetchAdminSession = async () => {
+      try {
+        const response = await fetch('/api/auth/admin/profile');
+        if (response.ok) {
+          const data = await response.json();
+          setAdmin(data);
+        } else {
+          setAdmin(null);
+        }
+      } catch (error) {
+        console.error('Error fetching admin session:', error);
+        setAdmin(null);
+      } finally {
+        setIsPending(false);
+      }
+    };
+
+    fetchAdminSession();
+  }, []);
+
+  useEffect(() => {
+    if (!isPending && !admin) {
       router.push("/admin/login");
     }
-  }, [isPending, session, router]);
+  }, [isPending, admin, router]);
 
   if (isPending)
     return <p className="text-center mt-8 text-white">Loading...</p>;
-  if (!session?.user)
+  if (!admin)
     return <p className="text-center mt-8 text-white">Redirecting...</p>;
 
-  const { user } = session;
+  const user = admin;
 
   async function handleLogout() {
-    await signOut();
-    router.push("/admin/login");
+    try {
+      // Call admin logout endpoint to clear session cookie
+      await fetch('/api/auth/admin/logout', {
+        method: 'POST',
+      });
+    } catch (error) {
+      console.error('Error logging out:', error);
+    }
+    
+    // Redirect to home page
+    router.push("/");
   }
 
   return (
@@ -98,21 +134,6 @@ export function NavUser() {
                 </div>
               </div>
             </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuItem>
-                <IconUserCircle />
-                Account
-              </DropdownMenuItem>
-              <DropdownMenuItem>
-                <IconCreditCard />
-                Billing
-              </DropdownMenuItem>
-              <DropdownMenuItem>
-                <IconNotification />
-                Notifications
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={handleLogout} className="cursor-pointer">
               <IconLogout />

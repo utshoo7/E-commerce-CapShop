@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/card"
 import { createProduct, updateProduct, type ProductFormData } from "./actions"
 import { useToast } from "@/hooks/use-toast"
-import { ImageUpload } from "@/components/image-upload"
+import { MultipleImageUpload } from "@/components/multiple-image-upload"
 import { uploadImage } from "@/lib/upload-image"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Category } from "@/app/generated/prisma/client"
@@ -30,6 +30,8 @@ interface ProductFormProps {
         description: string
         categoryId: number
         image: string | null
+        stock: number
+        images?: string[]
     }
 }
 
@@ -40,7 +42,10 @@ export function ProductForm({ product }: ProductFormProps) {
     const [price, setPrice] = useState(product?.price || 0)
     const [description, setDescription] = useState(product?.description || "")
     const [categoryId, setCategoryId] = useState(product?.categoryId.toString() || "")
-    const [file, setFile] = useState<File | null>(null)
+    const [stock, setStock] = useState(product?.stock || 0)
+    const [files, setFiles] = useState<File[]>([])
+    const [existingImages, setExistingImages] = useState<string[]>(product?.images || [])
+    const [imagesToDelete, setImagesToDelete] = useState<string[]>([])
     const router = useRouter()
     const { toast } = useToast()
     const [categories, setCategories] = useState<Category[]>([])
@@ -60,21 +65,32 @@ export function ProductForm({ product }: ProductFormProps) {
         setIsSubmitting(true)
 
         try {
-            let imageUrl = product?.image || "";
+            let uploadedImageUrls: string[] = []
 
-            if (file) {
+            // Upload new files
+            if (files.length > 0) {
                 setIsUploading(true)
-                const uploadResponse = await uploadImage(file, "products")
+                for (const file of files) {
+                    const uploadResponse = await uploadImage(file, "products")
+                    uploadedImageUrls.push(uploadResponse)
+                }
                 setIsUploading(false)
-                imageUrl = uploadResponse
             }
+
+            // Combine existing images (except deleted ones) with new uploads
+            const allImages = [
+                ...existingImages.filter(img => !imagesToDelete.includes(img)),
+                ...uploadedImageUrls
+            ]
 
             const formData: ProductFormData = {
                 name,
                 price,
                 description,
                 categoryId: parseInt(categoryId),
-                image: imageUrl || undefined,
+                images: allImages.length > 0 ? allImages : undefined,
+                image: allImages.length > 0 ? allImages[0] : undefined,
+                stock,
             }
 
             const result = product
@@ -179,11 +195,29 @@ export function ProductForm({ product }: ProductFormProps) {
                             required
                         />
                     </div>
-                    <ImageUpload
-                        label="Product Image"
-                        value={product?.image || ""}
+                    <div className="space-y-2">
+                        <Label htmlFor="stock">
+                            Stock Quantity <span className="text-destructive">*</span>
+                        </Label>
+                        <Input
+                            id="stock"
+                            type="number"
+                            value={stock}
+                            onChange={(e) => setStock(Math.max(0, Number(e.target.value)))}
+                            placeholder="Available quantity in stock"
+                            min="0"
+                            required
+                        />
+                    </div>
+                    <MultipleImageUpload
+                        label="Product Images"
+                        value={existingImages}
                         disabled={isSubmitting || isUploading}
-                        onFileSelected={(file) => setFile(file)}
+                        onFilesSelected={(newFiles) => setFiles(newFiles)}
+                        onRemoveExistingImage={(url) => {
+                            setImagesToDelete([...imagesToDelete, url])
+                            setExistingImages(existingImages.filter(img => img !== url))
+                        }}
                     />
                 </CardContent>
                 <CardFooter className="flex gap-2">

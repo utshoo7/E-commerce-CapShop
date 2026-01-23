@@ -11,7 +11,13 @@ export async function getOrders() {
             orderBy: {
                 createdAt: "desc",
             },
-            include: {
+            select: {
+                id: true,
+                fullName: true,
+                email: true,
+                total: true,
+                status: true,
+                createdAt: true,
                 _count: {
                     select: {
                         items: true,
@@ -62,6 +68,8 @@ export async function updateOrderStatus(id: number, status: OrderStatus) {
 
         revalidatePath("/admin/orders")
         revalidatePath(`/admin/orders/${id}`)
+        revalidatePath("/profile")
+        revalidatePath("/")
 
         return { success: true, data: order }
     } catch (error) {

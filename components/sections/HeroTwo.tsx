@@ -24,13 +24,11 @@ export default function HeroTwo() {
                         </h2>
 
                         <p className="text-sm sm:text-base text-gray-300 leading-relaxed mb-8 max-w-md">
-                            These shoes offer incredible comfort and style. These shoes offer
-                            incredible comfort and style. Perfect for every occasion. These shoes
-                            offer incredible comfort and style.
+                            Discover our premium collection of stylish caps. Perfect for any occasion, whether you're looking for casual comfort or classic elegance. Quality crafted with premium materials for a perfect fit.
                         </p>
 
                         <div>
-                            <Link href="#" className="bg-white text-gray-900 px-8 py-3 text-sm font-bold uppercase tracking-wider hover:bg-gray-100 transition-all duration-200 shadow-lg hover:shadow-xl">
+                            <Link href="/ShopOne" className="bg-white text-gray-900 px-8 py-3 text-sm font-bold uppercase tracking-wider hover:bg-gray-100 transition-all duration-200 shadow-lg hover:shadow-xl">
                                 SHOP NOW
                             </Link>
                         </div>

@@ -24,7 +24,7 @@ export default function Footer() {
                                 <li><Link href="#" className="text-xs sm:text-xl font-semibold text-white  hover:text-white hover:translate-x-1 inline-block transition-all duration-200">About Us</Link></li>
                                 <li><Link href="#" className="text-xs sm:text-xl font-semibold text-white  hover:text-white hover:translate-x-1 inline-block transition-all duration-200">Our Shop</Link></li>
                                 <li><Link href="#" className="text-xs sm:text-xl font-semibold text-white  hover:text-white hover:translate-x-1 inline-block transition-all duration-200">Blog & News</Link></li>
-                                <li><Link href="#" className="text-xs sm:text-xl font-semibold text-white  hover:text-white hover:translate-x-1 inline-block transition-all duration-200">Contact Us</Link></li>
+                                <li><Link href="/Contact" className="text-xs sm:text-xl font-semibold text-white  hover:text-white hover:translate-x-1 inline-block transition-all duration-200">Contact Us</Link></li>
                             </ul>
                         </div>
 
@@ -56,7 +56,7 @@ export default function Footer() {
                 <div className="max-w-[1737px] mx-auto px-4 sm:px-6 lg:px-8">
                     <div className="flex flex-col sm:flex-row items-center justify-center">
                         <p className="text-xs sm:text-xl font-semibold text-white  text-center sm:text-left">
-                            © 2025 <span className="text-white font-semibold">NeoComerz</span>. All Rights Reserved.
+                            ©  <span className="text-white font-semibold">UTSHO </span>. All Rights Reserved.
                         </p>
                     </div>
                 </div>

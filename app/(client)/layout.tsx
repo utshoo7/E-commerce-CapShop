@@ -1,4 +1,4 @@
-import Header from '@/components/shared/Header';
+import Header from '@/components/Header/Header';
 import Footer from '@/components/shared/Footer';
 
 export default function ClientLayout({

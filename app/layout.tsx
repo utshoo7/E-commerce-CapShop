@@ -19,7 +19,7 @@ const poppins = Poppins({
 });
 
 export const metadata: Metadata = {
-  title: 'CatShop - Premium Caps & Accessories',
+  title: 'CapShop - Premium Caps & Accessories',
   description: 'Discover the finest collection of premium caps and accessories. Quality meets style in every piece. Shop baseball caps, beanies, trucker caps, and more.',
 };
 

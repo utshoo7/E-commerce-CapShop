@@ -2,7 +2,13 @@
 
 import Image from "next/image";
 import { AiFillStar as Star, AiOutlineClose } from "react-icons/ai";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { removeFromCompare, clearCompare, addToCompare } from "@/store/compareSlice";
+import { addToCart } from "@/store/cartSlice";
+import Link from "next/link";
+import { Toaster, toast } from "sonner";
+import { getRandomRating } from "@/lib/rating";
 
 // ======================
 // TYPES
@@ -11,279 +17,174 @@ export interface CompareProduct {
   id: number;
   title: string;
   price: number;
-  oldPrice: number;
+  oldPrice?: number;
   stock: string;
-  rating: number;
-  fabric: string;
-  colors: string[];
-  weight: string;
-  brand: string;
+  rating?: number;
+  fabric?: string;
+  colors?: string[];
+  weight?: string;
+  brand?: string;
   image: string;
+  categoryId?: number;
+  categoryName?: string;
 }
-
-export interface CartItem {
-  id: number;
-  title: string;
-  price: number;
-  image: string;
-  quantity: number;
-}
-
-// ======================
-// ALL AVAILABLE PRODUCTS (in Taka)
-// ======================
-export const availableProducts: CompareProduct[] = [
-  {
-    id: 1,
-    title: "Classic Baseball Cap",
-    price: 650,
-    oldPrice: 800,
-    stock: "In Stock",
-    rating: 4.6,
-    fabric: "Cotton",
-    colors: ["Black", "Red", "Blue"],
-    weight: "180g",
-    brand: "Easy",
-    image: "/assets/image/product/cap-1.jpg",
-  },
-  {
-    id: 2,
-    title: "Vintage Trucker Hat",
-    price: 700,
-    oldPrice: 900,
-    stock: "In Stock",
-    rating: 4.4,
-    fabric: "Mesh & Cotton",
-    colors: ["Brown", "Black"],
-    weight: "200g",
-    brand: "Easy",
-    image: "/assets/image/product/cap-2.jpg",
-  },
-  {
-    id: 3,
-    title: "Premium Snapback",
-    price: 950,
-    oldPrice: 1200,
-    stock: "In Stock",
-    rating: 4.8,
-    fabric: "Premium Cotton",
-    colors: ["Black", "Grey"],
-    weight: "210g",
-    brand: "Easy",
-    image: "/assets/image/product/cap-3.jpg",
-  },
-  {
-    id: 4,
-    title: "Urban Street Cap",
-    price: 600,
-    oldPrice: 750,
-    stock: "In Stock",
-    rating: 4.3,
-    fabric: "Cotton",
-    colors: ["White", "Black"],
-    weight: "175g",
-    brand: "Easy",
-    image: "/assets/image/product/cap-4.jpg",
-  },
-  {
-    id: 5,
-    title: "Sport Performance Cap",
-    price: 720,
-    oldPrice: 900,
-    stock: "In Stock",
-    rating: 4.5,
-    fabric: "Polyester",
-    colors: ["Blue", "Black"],
-    weight: "160g",
-    brand: "Easy",
-    image: "/assets/image/product/cap-5.jpg",
-  },
-  {
-    id: 6,
-    title: "Retro Dad Hat",
-    price: 850,
-    oldPrice: 1050,
-    stock: "In Stock",
-    rating: 4.7,
-    fabric: "Washed Cotton",
-    colors: ["Khaki", "Black"],
-    weight: "190g",
-    brand: "Easy",
-    image: "/assets/image/product/cap-6.jpg",
-  },
-  {
-    id: 7,
-    title: "Designer Bucket Hat",
-    price: 1000,
-    oldPrice: 1300,
-    stock: "In Stock",
-    rating: 4.6,
-    fabric: "Canvas",
-    colors: ["Olive", "Black"],
-    weight: "240g",
-    brand: "Easy",
-    image: "/assets/image/product/cap-1.jpg",
-  },
-  {
-    id: 8,
-    title: "Classic Beanie",
-    price: 550,
-    oldPrice: 700,
-    stock: "In Stock",
-    rating: 4.2,
-    fabric: "Wool Blend",
-    colors: ["Grey", "Black"],
-    weight: "220g",
-    brand: "Easy",
-    image: "/assets/image/product/cap-2.jpg",
-  },
-  {
-    id: 9,
-    title: "Classic Baseball Cap Pro",
-    price: 680,
-    oldPrice: 850,
-    stock: "In Stock",
-    rating: 4.5,
-    fabric: "Cotton",
-    colors: ["Navy", "Black"],
-    weight: "195g",
-    brand: "Easy",
-    image: "/assets/image/product/cap-3.jpg",
-  },
-  {
-    id: 10,
-    title: "Vintage Trucker Hat Pro",
-    price: 750,
-    oldPrice: 950,
-    stock: "In Stock",
-    rating: 4.4,
-    fabric: "Mesh & Cotton",
-    colors: ["Green", "Black"],
-    weight: "205g",
-    brand: "Easy",
-    image: "/assets/image/product/cap-4.jpg",
-  },
-  {
-    id: 11,
-    title: "Premium Snapback Elite",
-    price: 980,
-    oldPrice: 1250,
-    stock: "In Stock",
-    rating: 4.9,
-    fabric: "Premium Cotton",
-    colors: ["Black", "Red"],
-    weight: "215g",
-    brand: "Easy",
-    image: "/assets/image/product/cap-5.jpg",
-  },
-  {
-    id: 12,
-    title: "Urban Street Cap V2",
-    price: 700,
-    oldPrice: 880,
-    stock: "In Stock",
-    rating: 4.4,
-    fabric: "Cotton",
-    colors: ["Grey", "Black"],
-    weight: "185g",
-    brand: "Easy",
-    image: "/assets/image/product/cap-6.jpg",
-  },
-];
 
 // ======================
 // MAIN COMPONENT
 // ======================
 export default function Compare() {
   const maxProducts = 4;
-  const compareStorageKey = "compareProducts";
-  const cartStorageKey = "cartItems";
 
-  const [comparedProducts, setComparedProducts] = useState<CompareProduct[]>(() => {
-    if (typeof window === "undefined") return [];
-    const stored = localStorage.getItem(compareStorageKey);
-    return stored ? JSON.parse(stored) : [];
-  });
+  const dispatch = useAppDispatch();
+  const cartItems = useAppSelector((state) => state.cart.items);
+  const compareItemsFromRedux = useAppSelector((state) => state.compare.items);
 
-  const [cartItems, setCartItems] = useState<CartItem[]>(() => {
-    if (typeof window === "undefined") return [];
-    const stored = localStorage.getItem(cartStorageKey);
-    return stored ? JSON.parse(stored) : [];
-  });
+  const [loading, setLoading] = useState(false);
+  const [isMounted, setIsMounted] = useState(false);
+  const [showAddProductsDropdown, setShowAddProductsDropdown] = useState(false);
+  const [allProducts, setAllProducts] = useState<any[]>([]);
 
   useEffect(() => {
-    localStorage.setItem(compareStorageKey, JSON.stringify(comparedProducts));
-  }, [comparedProducts]);
+    setIsMounted(true);
+  }, []);
 
   useEffect(() => {
-    localStorage.setItem(cartStorageKey, JSON.stringify(cartItems));
-  }, [cartItems]);
+    if (!isMounted) return;
+    
+    const fetchAllProducts = async () => {
+      try {
+        setLoading(true);
+        const response = await fetch('/api/products-all');
+        if (response.ok) {
+          const data = await response.json();
+          // The API returns { products, categoryMap, success }
+          setAllProducts(data.products || []);
+        }
+      } catch (error) {
+        console.error('Error fetching products:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
 
-  const addProduct = (product: CompareProduct) => {
-    if (
-      comparedProducts.length < maxProducts &&
-      !comparedProducts.some((p) => p.id === product.id)
-    ) {
-      setComparedProducts((prev) => [...prev, product]);
-    }
-  };
+    fetchAllProducts();
+  }, [isMounted]);
 
-  const removeProduct = (id: number) => {
-    setComparedProducts((prev) => prev.filter((p) => p.id !== id));
-  };
-
-  const clearAll = () => {
-    setComparedProducts([]);
-  };
-
-  const addToCart = (product: CompareProduct) => {
-    setCartItems((prev) => {
-      const existing = prev.find((item) => item.id === product.id);
-      if (existing) {
-        return prev.map((item) =>
-          item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item
-        );
-      } else {
-        return [
-          ...prev,
-          {
-            id: product.id,
-            title: product.title,
-            price: product.price,
-            image: product.image,
-            quantity: 1,
-          },
-        ];
+  // Create a map of random ratings for products (memoized)
+  const productRatings = useMemo(() => {
+    const ratings: Record<number, number> = {};
+    compareItemsFromRedux.forEach(item => {
+      if (!ratings[item.id]) {
+        ratings[item.id] = getRandomRating();
       }
     });
+    return ratings;
+  }, [compareItemsFromRedux]);
 
-    alert(`Added "${product.title}" to cart!`);
+  // Convert Redux compare items to CompareProduct format
+  const comparedProducts: CompareProduct[] = compareItemsFromRedux.map((item) => ({
+    id: item.id,
+    title: item.name,
+    price: item.price,
+    oldPrice: item.oldPrice,
+    stock: item.stock || 'In stock',
+    rating: productRatings[item.id] || getRandomRating(),
+    fabric: item.fabric || 'Premium Cotton',
+    colors: item.colors || ['Black', 'White', 'Blue'],
+    weight: item.weight || '200g',
+    brand: item.brand || 'Premium Brand',
+    image: item.image || '/assets/image/placeholder.png',
+    categoryId: item.categoryId,
+    categoryName: item.categoryName,
+  }));
+
+  const handleRemoveProduct = (id: number) => {
+    dispatch(removeFromCompare(id));
   };
 
-  const selectable = availableProducts.filter(
-    (p) => !comparedProducts.some((cp) => cp.id === p.id)
-  );
+  const handleClearAll = () => {
+    dispatch(clearCompare());
+  };
 
-  const labels = ["Price", "Availability", "Rating", "Fabric", "Color", "Weight", "Brand"];
+  const handleAddToCart = (product: CompareProduct) => {
+    dispatch(addToCart({
+      id: product.id,
+      name: product.title,
+      price: product.price,
+      image: product.image,
+      description: product.title,
+      categoryId: product.categoryId || 0,
+      stock: 0
+    } as any));
+
+    toast.success(`${product.title} added to cart!`, {
+      description: `৳${product.price}`,
+      duration: 3000,
+    });
+  };
+
+  const handleAddProductToCompare = (product: any) => {
+    const isAlreadyInCompare = compareItemsFromRedux.some((item) => item.id === product.id);
+    
+    if (isAlreadyInCompare) {
+      toast.error(`${product.title || product.name} is already in compare!`, {
+        duration: 3000,
+      });
+    } else if (compareItemsFromRedux.length >= maxProducts) {
+      toast.error(`You can only compare up to ${maxProducts} products at a time!`, {
+        duration: 3000,
+      });
+    } else {
+      dispatch(addToCompare({
+        id: product.id,
+        name: product.title || product.name,
+        price: product.price,
+        image: product.image || product.images?.[0] || undefined,
+        stock: product.stock ? 'In stock' : 'Out of stock',
+        rating: product.rating,
+        fabric: product.fabric,
+        colors: product.colors,
+        weight: product.weight,
+        brand: product.brand,
+        categoryId: product.categoryId || product.category?.id,
+        categoryName: product.category?.name || product.categoryName || 'Category',
+      }));
+      // Removed toast.success here - no no when adding from compare page
+    }
+    setShowAddProductsDropdown(false);
+  };
+
+  const labels = ["Price", "Availability", "Rating", "Fabric", "Color", "Weight", "Brand", "Category"];
+
+  if (!isMounted) {
+    return null;
+  }
 
   return (
     <div className="bg-white text-gray-900 py-8 md:py-15">
+      <Toaster position="top-right" richColors />
       <div className="container mx-auto px-5">
         {comparedProducts.length > 0 && (
           <div className="flex justify-between items-center mb-6">
-            <h2 className="text-2xl font-bold">Compare Products</h2>
+            <h2 className="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-indigo-600 to-purple-600">Compare Products</h2>
             <button
-              onClick={clearAll}
-              className="text-sm text-red-600 hover:text-red-800 underline"
+              onClick={handleClearAll}
+              className="text-sm px-6 py-2 rounded-full border-2 border-red-500 text-red-600 hover:bg-red-50 hover:border-red-700 hover:text-red-700 transition-all duration-300 font-semibold shadow-md hover:shadow-lg"
             >
-              Clear all
+              Clear All
             </button>
+          </div>
+        )}
+
+        {loading && (
+          <div className="text-center py-12">
+            <p className="text-gray-600">Loading products...</p>
           </div>
         )}
 
         <div className="mb-4 text-right">
           <span className="text-sm text-gray-600 font-medium">
-            Cart: {cartItems.reduce((sum, item) => sum + item.quantity, 0)} items
+            Available: {allProducts.length} products | Cart: {cartItems.reduce((sum, item) => sum + item.quantity, 0)} items
           </span>
         </div>
 
@@ -294,14 +195,16 @@ export default function Compare() {
         >
           {/* LEFT LABEL COLUMN */}
           <div className="border border-slate-200 bg-white sticky top-0 z-10">
-            <div className="h-[415px] flex items-center pl-6 text-sm font-medium text-gray-700">
-              Product
+            <div className="p-10 pt-16">
+              <div className="h-[300px] flex items-center justify-center">
+              </div>
+              <h3 className="mt-4 text-center text-sm font-semibold">Product</h3>
             </div>
-            <div className="border-t border-slate-200">
+            <div className="border-t border-slate-200 flex flex-col">
               {labels.map((label) => (
                 <div
                   key={label}
-                  className="row-height border-b border-slate-200 flex items-center pl-6 text-sm font-medium text-gray-600"
+                  className="row-height border-b border-slate-200 flex items-center pl-6 text-sm font-medium text-gray-600 min-h-12"
                 >
                   {label}
                 </div>
@@ -313,7 +216,7 @@ export default function Compare() {
           {comparedProducts.map((product) => (
             <div key={product.id} className="border border-slate-200 bg-white relative">
               <button
-                onClick={() => removeProduct(product.id)}
+                onClick={() => handleRemoveProduct(product.id)}
                 className="absolute top-4 right-4 z-20 bg-white rounded-full p-1.5 shadow hover:bg-gray-100"
                 aria-label="Remove from comparison"
               >
@@ -324,8 +227,8 @@ export default function Compare() {
                 <div className="h-[300px] flex items-center justify-center">
                   <Image
                     src={product.image}
-                    width={300}
-                    height={300}
+                    width={400}
+                    height={400}
                     alt={product.title}
                     className="w-full h-full object-cover hover:scale-110 transition-transform duration-300"
                   />
@@ -333,52 +236,102 @@ export default function Compare() {
                 <h3 className="mt-4 text-center text-sm font-semibold">{product.title}</h3>
               </div>
 
-              <div className="border-t border-slate-200">
+              <div className="border-t border-slate-200 flex flex-col">
                 {/* Price in Taka */}
-                <div className="row-height border-b border-slate-200 flex items-center gap-3 pl-6">
+                <div className="row-height border-b border-slate-200 flex items-center gap-3 pl-6 min-h-12">
                   <span className="line-through text-gray-400 text-sm">৳{product.oldPrice}</span>
                   <span className="text-xl font-bold text-green-600">৳{product.price}</span>
                 </div>
 
-                <div className="row-height border-b border-slate-200 pl-6 text-sm">
+                <div className="row-height border-b border-slate-200 flex items-center pl-6 text-sm min-h-12">
                   {product.stock}
                 </div>
 
-                <div className="row-height border-b border-slate-200 flex items-center gap-1 pl-6">
-                  {Array(Math.floor(product.rating))
+                <div className="row-height border-b border-slate-200 flex items-center gap-1 pl-6 min-h-12">
+                  {Array(Math.floor(product.rating || 0))
                     .fill(null)
                     .map((_, i) => (
                       <Star key={i} size={18} className="fill-yellow-400 text-yellow-400" />
                     ))}
-                  {product.rating % 1 >= 0.5 && (
+                  {(product.rating || 0) % 1 >= 0.5 && (
                     <Star size={18} className="fill-yellow-400 text-yellow-400 opacity-50" />
                   )}
-                  <span className="text-gray-600">({product.rating})</span>
+                  <span className="text-gray-600">({product.rating || 0})</span>
                 </div>
 
-                <div className="row-height border-b border-slate-200 pl-6 text-sm">
-                  {product.fabric}
+                <div className="row-height border-b border-slate-200 flex items-center pl-6 text-sm min-h-12">
+                  {product.fabric || 'N/A'}
                 </div>
 
-                <div className="row-height border-b border-slate-200 pl-6 text-sm">
-                  {product.colors.join(", ")}
+                <div className="row-height border-b border-slate-200 flex items-center pl-6 text-sm min-h-12">
+                  {product.colors?.join(", ") || 'N/A'}
                 </div>
 
-                <div className="row-height border-b border-slate-200 pl-6 text-sm">
+                <div className="row-height border-b border-slate-200 flex items-center pl-6 text-sm min-h-12">
                   {product.weight}
                 </div>
 
-                <div className="row-height border-b border-slate-200 pl-6 text-sm">
+                <div className="row-height border-b border-slate-200 flex items-center pl-6 text-sm min-h-12">
                   {product.brand}
+                </div>
+
+                <div className="row-height border-b border-slate-200 flex items-center pl-6 text-sm whitespace-nowrap min-h-12">
+                  {product.categoryId ? (
+                    <Link href={`/category/${product.categoryId}`} className="text-blue-600 hover:text-blue-800 underline font-medium">
+                      {product.categoryName || 'View Category'}
+                    </Link>
+                  ) : (
+                    <span className="text-gray-500">Category not available</span>
+                  )}
                 </div>
 
                 {/* ADD TO CART */}
                 <div className="row-height flex justify-center py-4">
                   <button
-                    onClick={() => addToCart(product)}
-                    className="bg-[#0f172a] hover:bg-[#1e293b] text-white py-4 px-12 text-sm rounded-lg transition shadow-md"
+                    onClick={() => handleAddToCart(product)}
+                    className="relative group overflow-hidden px-12 py-4 text-sm font-bold text-white rounded-full transition-all duration-300 shadow-lg hover:shadow-2xl hover:scale-105 active:scale-95"
                   >
-                    ADD TO CART
+                    {/* Animated gradient background */}
+                    <div className="absolute inset-0 bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-600 bg-size-200 group-hover:animate-gradient-shift"></div>
+                    
+                    {/* Glow effect */}
+                    <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-lg bg-gradient-to-r from-indigo-500 to-purple-500"></div>
+                    
+                    {/* Border glow */}
+                    <div className="absolute inset-0 rounded-full border-2 border-indigo-400 opacity-0 group-hover:opacity-100 group-hover:animate-pulse"></div>
+                    
+                    {/* Text and icon container */}
+                    <div className="relative flex items-center justify-center gap-2">
+                      <span>ADD TO CART</span>
+                      <svg 
+                        className="w-4 h-4 transform group-hover:translate-x-1 transition-transform duration-300" 
+                        fill="none" 
+                        stroke="currentColor" 
+                        viewBox="0 0 24 24"
+                      >
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                      </svg>
+                    </div>
+                    
+                    {/* Ripple effect on click */}
+                    <style>{`
+                      @keyframes gradient-shift {
+                        0%, 100% {
+                          background-position: 0% center;
+                        }
+                        50% {
+                          background-position: 100% center;
+                        }
+                      }
+                      
+                      .bg-size-200 {
+                        background-size: 200% 200%;
+                      }
+                      
+                      .group-hover\\:animate-gradient-shift {
+                        animation: gradient-shift 3s ease infinite;
+                      }
+                    `}</style>
                   </button>
                 </div>
               </div>
@@ -388,36 +341,81 @@ export default function Compare() {
           {/* ADD MORE CARD */}
           {comparedProducts.length < maxProducts && (
             <div className="border border-dashed border-slate-300 bg-gray-50">
-              <div className="h-[415px] flex flex-col items-center justify-center gap-6 p-8">
+              <div className="h-[415px] flex flex-col items-center justify-center gap-6 p-8 relative">
                 <div className="w-32 h-32 rounded-full bg-gray-200 flex items-center justify-center text-7xl text-gray-400 shadow-xl">
                   +
                 </div>
                 <p className="text-lg text-gray-700 font-medium">Add Product to Compare</p>
-
-                {selectable.length > 0 ? (
-                  <select
-                    onChange={(e) => {
-                      const prod = availableProducts.find((p) => p.id === Number(e.target.value));
-                      if (prod) {
-                        addProduct(prod);
-                        e.target.value = "";
-                      }
-                    }}
-                    className="w-full max-w-sm px-4 py-3 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    defaultValue=""
+                
+                {/* Futuristic Dropdown Button */}
+                <div className="relative w-full max-w-xs">
+                  <button
+                    onClick={() => setShowAddProductsDropdown(!showAddProductsDropdown)}
+                    className="relative group overflow-hidden w-full px-8 py-3 text-sm font-bold text-white rounded-full transition-all duration-300 shadow-lg hover:shadow-2xl hover:scale-105 active:scale-95"
                   >
-                    <option value="" disabled>
-                      Select a product to compare...
-                    </option>
-                    {selectable.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.title} - ৳{p.price}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <p className="text-sm text-gray-500">No more products to add</p>
-                )}
+                    {/* Animated gradient background */}
+                    <div className="absolute inset-0 bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-600 bg-size-200 group-hover:animate-gradient-shift"></div>
+                    
+                    {/* Glow effect */}
+                    <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-lg bg-gradient-to-r from-indigo-500 to-purple-500"></div>
+                    
+                    {/* Border glow */}
+                    <div className="absolute inset-0 rounded-full border-2 border-indigo-400 opacity-0 group-hover:opacity-100 group-hover:animate-pulse"></div>
+                    
+                    {/* Text and icon container */}
+                    <div className="relative flex items-center justify-center gap-2">
+                      <span>Add Products</span>
+                      <svg 
+                        className={`w-4 h-4 transform transition-transform duration-300 ${showAddProductsDropdown ? 'rotate-180' : ''}`} 
+                        fill="none" 
+                        stroke="currentColor" 
+                        viewBox="0 0 24 24"
+                      >
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+                      </svg>
+                    </div>
+                  </button>
+
+                  {/* Dropdown Menu */}
+                  {showAddProductsDropdown && allProducts.length > 0 && (
+                    <div className="absolute top-full left-0 right-0 mt-3 bg-white border-2 border-indigo-300 rounded-2xl shadow-2xl z-50 max-h-96 overflow-y-auto">
+                      {allProducts.map((product) => {
+                        const isInCompare = compareItemsFromRedux.some((comp) => comp.id === product.id);
+                        const isMaxed = compareItemsFromRedux.length >= maxProducts;
+                        return (
+                          <button
+                            key={product.id}
+                            onClick={() => handleAddProductToCompare(product)}
+                            disabled={isInCompare || (isMaxed && !isInCompare)}
+                            className={`w-full px-6 py-3 flex justify-between items-center border-b border-indigo-100 last:border-b-0 transition-all duration-200 ${
+                              isInCompare || (isMaxed && !isInCompare)
+                                ? 'opacity-50 cursor-not-allowed bg-gray-50'
+                                : 'hover:bg-indigo-50 cursor-pointer'
+                            }`}
+                          >
+                            <span className="text-sm font-semibold text-gray-900 text-left flex-1">{product.title || product.name}</span>
+                            <span className="text-sm font-bold text-indigo-600">৳{product.price}</span>
+                            {isInCompare && <span className="text-xs text-green-600 ml-2">✓ Added</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* No products message */}
+                  {showAddProductsDropdown && allProducts.length === 0 && !loading && (
+                    <div className="absolute top-full left-0 right-0 mt-3 bg-white border-2 border-indigo-300 rounded-2xl shadow-2xl z-50 p-4 text-center">
+                      <p className="text-sm text-gray-600">No products available</p>
+                    </div>
+                  )}
+
+                  {/* Loading message */}
+                  {showAddProductsDropdown && loading && (
+                    <div className="absolute top-full left-0 right-0 mt-3 bg-white border-2 border-indigo-300 rounded-2xl shadow-2xl z-50 p-4 text-center">
+                      <p className="text-sm text-gray-600">Loading products...</p>
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div className="border-t border-slate-200">
@@ -426,6 +424,14 @@ export default function Compare() {
                 ))}
                 <div className="row-height" />
               </div>
+            </div>
+          )}
+
+          {/* EMPTY STATE - MOVED OUTSIDE GRID */}
+          {comparedProducts.length === 0 && !loading && (
+            <div className="text-center py-16">
+              <h3 className="text-2xl font-semibold text-gray-700 mb-4">No products to compare yet</h3>
+              <p className="text-gray-600 mb-6">Select products from your cart to compare them side by side.</p>
             </div>
           )}
         </div>

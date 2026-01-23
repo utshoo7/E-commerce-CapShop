@@ -3,6 +3,8 @@ import type { ChangeEvent } from "react";
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useSession } from "@/lib/auth-client";
 import { steps } from "@/components/shared/steps";
 import ShoppingStep from "@/components/shared/ShoppingStep";
 import { IoIosArrowDown } from "react-icons/io";
@@ -11,6 +13,8 @@ import { MdOutlinePrivacyTip } from "react-icons/md";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { setCart } from "@/store/cartSlice";
 import { useToast } from "@/hooks/use-toast";
+import RelatedProduct from "@/components/shared/RelatedProduct";
+import CreateAccountModal from "@/components/CreateAccountModal";
 
 type CheckoutFormState = {
     fullName: string
@@ -43,6 +47,7 @@ const checkoutSelectionKey = "checkoutSelection";
 export default function Checkout() {
   const dispatch = useAppDispatch();
   const { toast } = useToast();
+  const { data: session } = useSession();
   const cartItems = useAppSelector((state) => state.cart.items);
 
   const [open, setOpen] = useState(false);
@@ -52,6 +57,12 @@ export default function Checkout() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderId, setOrderId] = useState<number | null>(null);
   const [selectedIds, setSelectedIds] = useState<number[] | null>(null);
+  const [showAccountModal, setShowAccountModal] = useState(false);
+  const [isCreatingAccount, setIsCreatingAccount] = useState(false);
+  const [pendingOrderData, setPendingOrderData] = useState<any>(null);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isMounted, setIsMounted] = useState(false);
+  const [isBuyNowMode, setIsBuyNowMode] = useState(false);
   const [formData, setFormData] = useState<CheckoutFormState>({
     fullName: "",
     email: "",
@@ -63,26 +74,67 @@ export default function Checkout() {
     note: "",
   });
 
+  // Check if customer is logged in by verifying customer session cookie
+  useEffect(() => {
+    const checkCustomerSession = async () => {
+      try {
+        const response = await fetch('/api/auth/customer/profile');
+        if (response.ok) {
+          setIsLoggedIn(true);
+        } else {
+          setIsLoggedIn(false);
+        }
+      } catch (error) {
+        setIsLoggedIn(false);
+      }
+    };
+
+    checkCustomerSession();
+  }, []);
+
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const stored = localStorage.getItem(checkoutSelectionKey);
-    if (!stored) return;
-    try {
-      const parsed = JSON.parse(stored);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        const ids = parsed.filter((id) => typeof id === "number");
-        if (ids.length > 0) setSelectedIds(ids);
+    setIsMounted(true);
+    
+    const buyNowModeFlag = localStorage.getItem("buyNowMode") === "true";
+    setIsBuyNowMode(buyNowModeFlag);
+    
+    if (buyNowModeFlag) {
+      // Clear the flag for next time
+      localStorage.removeItem("buyNowMode");
+      // Don't look for stored selection - use all cart items
+      setSelectedIds(null);
+    } else {
+      const stored = localStorage.getItem(checkoutSelectionKey);
+      if (stored) {
+        try {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            const ids = parsed.filter((id) => typeof id === "number");
+            if (ids.length > 0) {
+              setSelectedIds(ids);
+            }
+          }
+        } catch {
+          // Ignore invalid stored selection
+        }
       }
-    } catch {
-      // Ignore invalid stored selection
     }
   }, []);
 
   const checkoutItems = useMemo(() => {
+    // If cart is empty, return empty
+    if (cartItems.length === 0) {
+      return [];
+    }
+    
+    // If specific items are selected via localStorage, use those
     if (selectedIds && selectedIds.length > 0) {
       const selectedSet = new Set(selectedIds);
       return cartItems.filter((item) => selectedSet.has(item.id));
     }
+    
+    // Otherwise, use all cart items (for BUY NOW flow)
     return cartItems;
   }, [cartItems, selectedIds]);
 
@@ -108,6 +160,241 @@ export default function Checkout() {
     const { name, value } = event.target;
     const key = name as keyof CheckoutFormState;
     setFormData((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const router = useRouter();
+
+  const completeOrder = async (customerId?: string) => {
+    try {
+      const response = await fetch("/api/orders", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          customer: {
+            fullName: formData.fullName.trim(),
+            email: formData.email.trim(),
+            phone: formData.phone.trim(),
+            addressLine1: formData.addressLine1.trim(),
+            addressLine2: formData.addressLine2.trim() || undefined,
+            city: formData.city.trim(),
+            postalCode: formData.postalCode.trim() || undefined,
+            note: formData.note.trim() || undefined,
+          },
+          items: checkoutItems.map((item) => ({
+            productId: item.id,
+            name: item.name,
+            image: item.image ?? null,
+            price: Number(item.price),
+            quantity: item.quantity,
+          })),
+          shipping: {
+            method: shippingSelected.label,
+            cost: shippingSelected.price,
+          },
+          paymentMethod,
+          ...(customerId && { customerId }),
+        }),
+      });
+
+      const data = await response.json().catch(() => null);
+
+      if (!response.ok || !data?.success) {
+        throw new Error(data?.error || "Failed to place order.");
+      }
+
+      const newOrderId = data.data.orderId;
+
+      // If online payment, create Stripe session
+      if (paymentMethod === "online") {
+        let paymentResponse;
+        try {
+          paymentResponse = await fetch("/api/payment/create-session", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ orderId: newOrderId }),
+          });
+
+          // Log response details for debugging
+          const responseText = await paymentResponse.text();
+          console.log("=== PAYMENT RESPONSE DEBUG ===");
+          console.log("Status:", paymentResponse.status, paymentResponse.statusText);
+          console.log("Headers:", Object.fromEntries(paymentResponse.headers));
+          console.log("Response text length:", responseText.length);
+          console.log("Response text (first 500 chars):", responseText.substring(0, 500));
+          console.log("Full response text:", responseText);
+
+          let paymentData;
+          try {
+            paymentData = responseText ? JSON.parse(responseText) : null;
+            console.log("Successfully parsed JSON:", paymentData);
+          } catch (parseError) {
+            console.error("Failed to parse payment response:", parseError);
+            console.error("Response text was:", responseText);
+            throw new Error("Payment system error - invalid response from server");
+          }
+
+          if (!paymentResponse.ok || !paymentData?.success) {
+            console.error("Payment API error - Response not OK or not successful:", { 
+              status: paymentResponse.status, 
+              ok: paymentResponse.ok,
+              paymentData,
+              hasError: !!paymentData?.error,
+              hasDetails: !!paymentData?.details,
+              hasSuccess: !!paymentData?.success
+            });
+            // If it's a configuration issue, fallback to COD
+            if (paymentData?.isConfigurationIssue) {
+              console.warn("Payment system unavailable, switching to COD");
+              toast({
+                title: "Payment unavailable",
+                description: "Online payment is temporarily unavailable. Your order has been placed with Cash on Delivery.",
+                variant: "default",
+              });
+              // Continue with COD
+              const orderedIds = new Set(checkoutItems.map((item) => item.id));
+              const remainingItems = cartItems.filter(
+                (item) => !orderedIds.has(item.id)
+              );
+              dispatch(setCart(remainingItems));
+              router.push(`/user/orders/${newOrderId}`);
+              return;
+            }
+            const errorMsg = paymentData?.error || paymentData?.details || `Failed to create payment session (HTTP ${paymentResponse.status})`;
+            throw new Error(errorMsg);
+          }
+
+          if (paymentData.success && paymentData.data?.checkoutUrl) {
+            // Validate URL before redirecting
+            try {
+              new URL(paymentData.data.checkoutUrl);
+              console.log("Redirecting to Stripe checkout:", paymentData.data.checkoutUrl);
+              // Redirect to Stripe checkout
+              router.push(paymentData.data.checkoutUrl);
+              return;
+            } catch (urlError) {
+              console.error("Invalid checkout URL:", paymentData.data.checkoutUrl, urlError);
+              throw new Error("Payment URL is invalid. Please try Cash on Delivery instead.");
+            }
+          } else {
+            throw new Error(paymentData?.error || paymentData?.details || "Failed to create payment session");
+          }
+        } catch (paymentError) {
+          console.error("Payment session error:", paymentError);
+          const errorMessage = paymentError instanceof Error ? paymentError.message : "Failed to setup payment";
+          
+          // Check if it's a network/config error or invalid URL and allow COD fallback
+          if (errorMessage.includes("configuration") || 
+              errorMessage.includes("unavailable") || 
+              errorMessage.includes("invalid")) {
+            toast({
+              title: "Payment unavailable",
+              description: "Online payment is temporarily unavailable. Your order has been placed with Cash on Delivery. You will be contacted for payment confirmation.",
+              variant: "default",
+            });
+            const orderedIds = new Set(checkoutItems.map((item) => item.id));
+            const remainingItems = cartItems.filter(
+              (item) => !orderedIds.has(item.id)
+            );
+            dispatch(setCart(remainingItems));
+            // Update order to COD since online payment failed
+            try {
+              await fetch(`/api/orders/${newOrderId}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ paymentMethod: "cod" }),
+              });
+            } catch (err) {
+              console.error("Error updating order payment method:", err);
+            }
+            router.push(`/user/orders/${newOrderId}`);
+            return;
+          }
+          
+          toast({
+            title: "Payment setup failed",
+            description: errorMessage,
+            variant: "destructive",
+          });
+          setOrderId(newOrderId);
+          return;
+        }
+      }
+
+      // For COD orders
+      const orderedIds = new Set(checkoutItems.map((item) => item.id));
+      const remainingItems = cartItems.filter(
+        (item) => !orderedIds.has(item.id)
+      );
+      dispatch(setCart(remainingItems));
+      if (typeof window !== "undefined") {
+        localStorage.removeItem(checkoutSelectionKey);
+      }
+      setSelectedIds(null);
+      setOrderId(newOrderId);
+      toast({
+        title: "Order placed",
+        description: `Your order #${newOrderId} has been placed.`,
+      });
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Failed to place order.";
+      toast({
+        title: "Order failed",
+        description: message,
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleAccountCreation = async (password?: string) => {
+    setIsCreatingAccount(true);
+    try {
+      const createAccountResponse = await fetch("/api/auth/customer", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: formData.fullName.trim(),
+          email: formData.email.trim(),
+          phone: formData.phone.trim(),
+          password: password || undefined,
+        }),
+      });
+
+      if (!createAccountResponse.ok) {
+        const errorData = await createAccountResponse.json();
+        throw new Error(errorData.error || "Failed to create account");
+      }
+
+      const accountData = await createAccountResponse.json();
+      const customerId = accountData.data.customerId;
+
+      setShowAccountModal(false);
+      toast({
+        title: "Account created",
+        description: "Your account has been created successfully!",
+      });
+
+      // Complete the order with the new customer ID
+      await completeOrder(customerId);
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Failed to create account";
+      toast({
+        title: "Account creation failed",
+        description: message,
+        variant: "destructive",
+      });
+    } finally {
+      setIsCreatingAccount(false);
+    }
   };
 
   const handlePlaceOrder = async () => {
@@ -140,66 +427,45 @@ export default function Checkout() {
     }
 
     setIsSubmitting(true);
+    
+    // If user is already logged in, skip account modal and proceed directly
+    if (isLoggedIn) {
+      try {
+        // Fetch customer ID from session
+        const profileResponse = await fetch('/api/auth/customer/profile');
+        if (profileResponse.ok) {
+          const profileData = await profileResponse.json();
+          await completeOrder(profileData.id);
+        } else {
+          throw new Error("Failed to get customer information");
+        }
+      } catch (error) {
+        console.error("Error completing order:", error);
+        setIsSubmitting(false);
+      }
+      return;
+    }
+    
+    // Store the order data and show the account creation modal for guests only
+    setPendingOrderData({
+      fullName: formData.fullName.trim(),
+      email: formData.email.trim(),
+      phone: formData.phone.trim(),
+    });
+
+    setIsSubmitting(false);
+    setShowAccountModal(true);
+  };
+
+  const handleSkipAccount = async () => {
+    setShowAccountModal(false);
+    setIsSubmitting(true);
+    
     try {
-      const response = await fetch("/api/orders", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          customer: {
-            fullName: formData.fullName.trim(),
-            email: formData.email.trim(),
-            phone: formData.phone.trim(),
-            addressLine1: formData.addressLine1.trim(),
-            addressLine2: formData.addressLine2.trim() || undefined,
-            city: formData.city.trim(),
-            postalCode: formData.postalCode.trim() || undefined,
-            note: formData.note.trim() || undefined,
-          },
-          items: checkoutItems.map((item) => ({
-            productId: item.id,
-            name: item.name,
-            image: item.image ?? null,
-            price: Number(item.price),
-            quantity: item.quantity,
-          })),
-          shipping: {
-            method: shippingSelected.label,
-            cost: shippingSelected.price,
-          },
-          paymentMethod,
-        }),
-      });
-
-      const data = await response.json().catch(() => null);
-
-      if (!response.ok || !data?.success) {
-        throw new Error(data?.error || "Failed to place order.");
-      }
-
-      const orderedIds = new Set(checkoutItems.map((item) => item.id));
-      const remainingItems = cartItems.filter(
-        (item) => !orderedIds.has(item.id)
-      );
-      dispatch(setCart(remainingItems));
-      if (typeof window !== "undefined") {
-        localStorage.removeItem(checkoutSelectionKey);
-      }
-      setSelectedIds(null);
-      setOrderId(data.data.orderId);
-      toast({
-        title: "Order placed",
-        description: `Your order #${data.data.orderId} has been placed.`,
-      });
+      // Pass undefined for guest checkout without account
+      await completeOrder(undefined);
     } catch (error) {
-      const message =
-        error instanceof Error ? error.message : "Failed to place order.";
-      toast({
-        title: "Order failed",
-        description: message,
-        variant: "destructive",
-      });
+      console.error("Error completing order:", error);
     } finally {
       setIsSubmitting(false);
     }
@@ -207,6 +473,17 @@ export default function Checkout() {
 
   return (
     <main>
+      {/* Account Creation Modal */}
+      <CreateAccountModal
+        isOpen={showAccountModal}
+        fullName={pendingOrderData?.fullName || ""}
+        email={pendingOrderData?.email || ""}
+        phone={pendingOrderData?.phone || ""}
+        onConfirm={handleAccountCreation}
+        onCancel={handleSkipAccount}
+        isLoading={isCreatingAccount}
+      />
+
     {/* Active Step = 0 */}
     <ShoppingStep steps={steps} activeStep={1} />
     <section className="maincheckout-wrapper text-slate-800 mt-10 md:mt-20">
@@ -326,14 +603,20 @@ export default function Checkout() {
               </h2>
 
               <div className="space-y-4 max-h-80 overflow-y-auto pr-2">
-                {checkoutItems.length === 0 ? (
+                {!isMounted ? (
+                  <div className="py-6 text-center text-sm text-gray-600">
+                    Loading cart items...
+                  </div>
+                ) : checkoutItems.length === 0 ? (
                   <div className="py-6 text-center text-sm text-gray-600">
                     {cartItems.length === 0
                       ? "Your cart is empty."
                       : "No items selected for checkout."}{" "}
-                    <Link href="/Cart" className="font-semibold underline">
-                      Return to cart
-                    </Link>
+                    {!isBuyNowMode && (
+                      <Link href="/Cart" className="font-semibold underline">
+                        Return to cart
+                      </Link>
+                    )}
                   </div>
                 ) : (
                   checkoutItems.map((item) => (
@@ -366,6 +649,7 @@ export default function Checkout() {
               </div>
 
               {/* Pricing Details */}
+              {isMounted && (
               <div className="space-y-3 border-t border-slate-200 pt-4 text-sm font-bold">
                 <div className="flex justify-between border-b border-slate-200 pb-3">
                   <span>Subtotal</span>
@@ -437,6 +721,7 @@ export default function Checkout() {
                   <span>৳{total.toFixed(0)}</span>
                 </div>
               </div>
+              )}
 
               {/* Payment Method */}
               <div className="bg-neutral-50 p-6 mt-6 border border-slate-100">
@@ -502,6 +787,7 @@ export default function Checkout() {
                   onClick={handlePlaceOrder}
                   className="w-full text-lg font-semibold bg-black text-white py-3 disabled:cursor-not-allowed disabled:opacity-60"
                   disabled={checkoutItems.length === 0 || isSubmitting}
+                  suppressHydrationWarning
                 >
                   {isSubmitting ? "PLACING ORDER..." : "CONFIRM YOUR ORDER"}
                 </button>

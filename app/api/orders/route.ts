@@ -28,6 +28,7 @@ const orderSchema = z.object({
         cost: z.number().int().nonnegative(),
     }),
     paymentMethod: z.enum(["online", "cod"]),
+    customerId: z.string().optional(), // For customers who created an account
 })
 
 export async function POST(request: NextRequest) {
@@ -46,7 +47,7 @@ export async function POST(request: NextRequest) {
             )
         }
 
-        const { customer, items, shipping, paymentMethod } = parsed.data
+        const { customer, items, shipping, paymentMethod, customerId } = parsed.data
         const normalizedItems = items.map((item) => ({
             productId: item.productId,
             name: item.name,
@@ -56,19 +57,47 @@ export async function POST(request: NextRequest) {
             total: item.price * item.quantity,
         }))
 
+        // Check stock availability for all products
+        for (const item of normalizedItems) {
+            const product = await prisma.product.findUnique({
+                where: { id: item.productId },
+            })
+
+            if (!product) {
+                return NextResponse.json(
+                    {
+                        success: false,
+                        error: `Product not found: ${item.name}`,
+                    },
+                    { status: 404 }
+                )
+            }
+
+            if (product.stock < item.quantity) {
+                return NextResponse.json(
+                    {
+                        success: false,
+                        error: `Insufficient stock for ${item.name}. Available: ${product.stock}, Requested: ${item.quantity}`,
+                    },
+                    { status: 400 }
+                )
+            }
+        }
+
         const subtotal = normalizedItems.reduce((sum, item) => sum + item.total, 0)
         const total = subtotal + shipping.cost
 
         const order = await prisma.order.create({
             data: {
+                customerId: customerId ?? null,
                 fullName: customer.fullName,
                 email: customer.email,
                 phone: customer.phone,
                 addressLine1: customer.addressLine1,
-                addressLine2: customer.addressLine2 ?? null,
+                addressLine2: customer.addressLine2 ?? "",
                 city: customer.city,
-                postalCode: customer.postalCode ?? null,
-                note: customer.note ?? null,
+                postalCode: customer.postalCode ?? "",
+                note: customer.note ?? "",
                 paymentMethod,
                 shippingMethod: shipping.method,
                 shippingCost: shipping.cost,
@@ -83,8 +112,21 @@ export async function POST(request: NextRequest) {
             },
         })
 
+        // Reduce stock for each product after order is created
+        for (const item of normalizedItems) {
+            await prisma.product.update({
+                where: { id: item.productId },
+                data: {
+                    stock: {
+                        decrement: item.quantity,
+                    },
+                },
+            })
+        }
+
         revalidatePath("/admin/orders")
         revalidatePath(`/admin/orders/${order.id}`)
+        revalidatePath("/")
 
         return NextResponse.json(
             {
@@ -99,6 +141,58 @@ export async function POST(request: NextRequest) {
         console.error("Error creating order:", error)
         return NextResponse.json(
             { success: false, error: "Failed to create order" },
+            { status: 500 }
+        )
+    }
+}
+
+export async function GET(request: NextRequest) {
+    try {
+        // Get customer session from cookies
+        const customerSessionToken = request.cookies.get('customer-session')?.value
+
+        if (!customerSessionToken) {
+            return NextResponse.json(
+                { success: false, error: "Unauthorized" },
+                { status: 401 }
+            )
+        }
+
+        // Decode the session token to get customerId
+        let customerId: string
+        try {
+            const sessionData = JSON.parse(
+                Buffer.from(customerSessionToken, "base64").toString("utf-8")
+            )
+            customerId = sessionData.customerId
+        } catch (error) {
+            return NextResponse.json(
+                { success: false, error: "Invalid session" },
+                { status: 401 }
+            )
+        }
+
+        if (!customerId) {
+            return NextResponse.json(
+                { success: false, error: "Unauthorized" },
+                { status: 401 }
+            )
+        }
+
+        // Fetch customer's orders with items
+        const orders = await prisma.order.findMany({
+            where: {
+                customerId: customerId
+            },
+            include: { items: true },
+            orderBy: { createdAt: "desc" },
+        })
+
+        return NextResponse.json(orders, { status: 200 })
+    } catch (error) {
+        console.error("Error fetching orders:", error)
+        return NextResponse.json(
+            { success: false, error: "Failed to fetch orders" },
             { status: 500 }
         )
     }

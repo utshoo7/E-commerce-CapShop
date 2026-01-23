@@ -7,6 +7,7 @@ import {
 import { getProductById } from "../../actions"
 import { notFound } from "next/navigation"
 import { ProductForm } from "../../product-form"
+import { ProductImageCarousel } from "@/components/product-image-carousel"
 
 export default async function EditProductPage({
     params,
@@ -19,6 +20,16 @@ export default async function EditProductPage({
 
     if (!result.success || !result.data) {
         notFound()
+    }
+
+    const product = result.data as any
+    const images = product.images?.map((img: any) => img.imageUrl) || []
+    const displayImages = images.length > 0 ? images : (product.image ? [product.image] : [])
+
+    // Prepare product data with images array for the form
+    const productForForm = {
+        ...result.data,
+        images: images.length > 0 ? images : (product.image ? [product.image] : [])
     }
 
     return (
@@ -43,8 +54,22 @@ export default async function EditProductPage({
                                 </p>
                             </div>
 
-                            <div className="max-w-2xl">
-                                <ProductForm product={result.data} />
+                            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                                <div className="lg:col-span-2">
+                                    <ProductForm product={productForForm} />
+                                </div>
+                                
+                                {displayImages.length > 0 && (
+                                    <div className="lg:col-span-1">
+                                        <div className="sticky top-20">
+                                            <h3 className="text-lg font-semibold mb-4">Product Preview</h3>
+                                            <ProductImageCarousel
+                                                images={displayImages}
+                                                productName={product.name}
+                                            />
+                                        </div>
+                                    </div>
+                                )}
                             </div>
                         </div>
                     </div>

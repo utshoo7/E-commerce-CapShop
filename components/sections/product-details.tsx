@@ -1,78 +1,95 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { BiSolidOffer } from "react-icons/bi";
-import { GiSelfLove } from "react-icons/gi";
 import { FiChevronUp, FiChevronDown } from "react-icons/fi";
 import { AiFillStar as Star } from "react-icons/ai";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { Product } from "@/app/generated/prisma/client";
 import { useAppDispatch } from "@/store/hooks";
 import { addToCartWithQty } from "@/store/cartSlice";
+import { addToCompare } from "@/store/compareSlice";
+import { ProductImageCarousel } from "@/components/product-image-carousel";
+import { getRandomRating } from "@/lib/rating";
+import { Toaster, toast } from "sonner";
 
-const ProductDetails = ({ product }: { product: Product }) => {
+const ProductDetails = ({ product }: { product: Product & { images?: Array<{ id: number; imageUrl: string; order: number }> } }) => {
     const dispatch = useAppDispatch();
+    const router = useRouter();
     const [open, setOpen] = useState(true);
     const [openReviews, setOpenReviews] = useState(true);
     const [openShipping, setOpenShipping] = useState(false);
     const [openReturn, setOpenReturn] = useState(false);
     const [openShare, setOpenShare] = useState(false);
     const [qty, setQty] = useState(1);
+    const [productRating, setProductRating] = useState(0);
+    const [isMounted, setIsMounted] = useState(false);
 
-    // const images = [
-    //     "/assets/image/product/cap-1.jpg",
-    //     "/assets/image/product/cap-2.jpg",
-    //     "/assets/image/product/cap-3.jpg",
-    //     "/assets/image/product/cap-4.jpg",
-    //     "/assets/image/product/cap-5.jpg",
-    //     "/assets/image/product/cap-6.jpg",
-    // ];
+    // Generate random rating only on client side to avoid hydration mismatch
+    useEffect(() => {
+        setProductRating(getRandomRating());
+        setIsMounted(true);
+    }, [product.id]);
 
-    const colors = [
-        { id: 1, img: "/assets/image/product/cap-1.jpg" },
-        { id: 2, img: "/assets/image/product/cap-2.jpg" },
-        { id: 3, img: "/assets/image/product/cap-3.jpg" },
-    ];
+    const handleAddToCompare = () => {
+        dispatch(addToCompare({
+            id: product.id,
+            name: product.name,
+            price: product.price,
+            image: product.image,
+            stock: product.stock > 0 ? 'In stock' : 'Out of stock',
+            categoryId: product.categoryId,
+        }));
+        toast.success(`${product.name} added to compare!`, {
+            description: `৳${product.price}`,
+            duration: 3000,
+        });
+    };
 
     return (
         <div className="container mx-auto">
+            <Toaster position="top-right" richColors />
             <div className="w-full pb-20 px-3 text-white">
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 mt-10">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-10">
                     {/* LEFT IMAGES */}
-                    {/* <div className="grid grid-cols-2 gap-6">
-                        {images.map((src, i) => (
-                            <div key={i} className="relative w-full overflow-hidden">
+                    {product.images && product.images.length > 0 ? (
+                        <ProductImageCarousel images={product.images.map(img => img.imageUrl)} productName={product.name} />
+                    ) : (
+                        <div className="flex items-center justify-center">
+                            <div className="w-full max-w-md">
                                 <Image
-                                    src={src}
-                                    alt="cap"
-                                    width={600}
-                                    height={600}
-                                    className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
+                                    src={product.image!}
+                                    alt={product.name}
+                                    width={400}
+                                    height={400}
+                                    className="w-full h-auto object-cover transition-transform duration-500 hover:scale-105 rounded-lg"
                                 />
                             </div>
-                        ))}
-                    </div> */}
-                    <Image
-                        src={product.image!}
-                        alt={product.name}
-                        width={600}
-                        height={600}
-                        className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
-                    />
+                        </div>
+                    )}
 
                     {/* RIGHT DETAILS */}
                     <div className="w-full space-y-4">
                         {/* Reviews */}
                         {/* Stars */}
                         <div className="flex items-center gap-1 mt-1">
-                            {[1, 2, 3, 4, 5].map((i) => (
+                            {Array(Math.floor(productRating))
+                                .fill(null)
+                                .map((_, i) => (
+                                    <Star
+                                        key={i}
+                                        size={18}
+                                        className="fill-yellow-400 text-yellow-400"
+                                    />
+                                ))}
+                            {productRating % 1 >= 0.5 && (
                                 <Star
-                                    key={i}
                                     size={18}
-                                    className="fill-yellow-400 text-yellow-400"
+                                    className="fill-yellow-400 text-yellow-400 opacity-50"
                                 />
-                            ))}
-                            <span className="text-sm text-[#6B7280] mt-1">(5k+ Reviews)</span>
+                            )}
+                            <span className="text-sm text-[#6B7280] mt-1">({productRating})</span>
                         </div>
                         <h1 className="text-2xl md:text-3xl text-gray-900 font-bold">
                             {product.name}
@@ -81,7 +98,7 @@ const ProductDetails = ({ product }: { product: Product }) => {
                         {/* Price */}
                         <div className="flex items-center gap-4">
                             <span className="text-2xl text-gray-900 font-bold">
-                                ${product.price}
+                                ৳{product.price}
                             </span>
                             {/* <span className="text-lg text-gray-400 line-through">
                                 $260.00
@@ -111,33 +128,10 @@ const ProductDetails = ({ product }: { product: Product }) => {
                                 <p>
                                     <span className="text-lg font-semibold">Flat 20% </span>
                                     Off on orders above
-                                    <span className="text-lg font-semibold"> TK. 2000</span>
+                                    <span className="text-lg font-semibold"> ৳ 2000</span>
                                     , Use Code:
                                     <span className="font-semibold"> HIUKLS34</span>
                                 </p>
-                            </div>
-                        </div>
-
-                        {/* Colors */}
-                        <div className="color-img">
-                            <p className="text-gray-700 text-lg font-semibold mb-2">
-                                COLOR: <span className="text-gray-400">Brown</span>
-                            </p>
-                            <div className="flex items-center gap-3">
-                                {colors.map((color) => (
-                                    <div
-                                        key={color.id}
-                                        className="w-14 h-14 border border-slate-200 overflow-hidden"
-                                    >
-                                        <Image
-                                            src={color.img}
-                                            alt="color"
-                                            width={60}
-                                            height={60}
-                                            className="object-cover"
-                                        />
-                                    </div>
-                                ))}
                             </div>
                         </div>
 
@@ -151,7 +145,11 @@ const ProductDetails = ({ product }: { product: Product }) => {
                                 Free Size
                             </button>
 
-                            <p className="text-lime-600 text-lg mt-2">● 13 in stock</p>
+                            {product.stock > 0 ? (
+                                <p className="text-lime-600 text-lg mt-2">● {product.stock} in stock</p>
+                            ) : (
+                                <p className="text-red-600 text-lg mt-2 font-semibold">● This product is not available</p>
+                            )}
                         </div>
 
                         {/* Quantity + Cart */}
@@ -160,6 +158,7 @@ const ProductDetails = ({ product }: { product: Product }) => {
                                 <button
                                     className="px-3 py-2 text-gray-700 border-r border-slate-200"
                                     onClick={() => setQty(qty > 1 ? qty - 1 : 1)}
+                                    disabled={product.stock === 0}
                                 >
                                     -
                                 </button>
@@ -171,31 +170,85 @@ const ProductDetails = ({ product }: { product: Product }) => {
                                 <button
                                     className="px-3 py-2 text-gray-700"
                                     onClick={() => setQty(qty + 1)}
+                                    disabled={product.stock === 0 || qty >= product.stock}
                                 >
                                     +
                                 </button>
                             </div>
 
                             <button
-                                onClick={() => dispatch(addToCartWithQty({ product, quantity: qty }))}
-                                className="flex-1 text-sm sm:text-lg bg-white text-gray-700 py-3 border font-semibold hover:bg-gray-100 transition-colors"
+                                onClick={() => {
+                                  const serializableProduct = {
+                                    id: product.id,
+                                    name: product.name,
+                                    price: product.price,
+                                    image: product.image,
+                                    description: product.description,
+                                    categoryId: product.categoryId,
+                                    stock: product.stock,
+                                  };
+                                  dispatch(addToCartWithQty({ 
+                                    product: serializableProduct as any, 
+                                    quantity: qty 
+                                  }));
+                                }}
+                                disabled={product.stock === 0}
+                                className={`flex-1 text-sm sm:text-lg py-3 border font-semibold transition-colors ${
+                                    product.stock === 0
+                                        ? "bg-gray-300 text-gray-500 cursor-not-allowed"
+                                        : "bg-white text-gray-700 hover:bg-gray-100"
+                                }`}
                             >
-                                ADD TO CART
+                                {product.stock === 0 ? "OUT OF STOCK" : "ADD TO CART"}
                             </button>
 
-                            <button className="w-10 h-10 sm:w-12 sm:h-12 text-gray-700 bg-white border flex items-center justify-center">
-                                <GiSelfLove />
-                            </button>
-
-                            <button className="w-10 h-10 sm:w-12 sm:h-12 text-gray-700 bg-white border flex items-center justify-center">
+                            <button 
+                                onClick={handleAddToCompare}
+                                className="w-10 h-10 sm:w-12 sm:h-12 text-gray-700 bg-white border flex items-center justify-center hover:bg-gray-100 transition-colors"
+                                title="Add to compare"
+                            >
                                 <svg className="w-4 h-4 text-gray-700" viewBox="0 0 20 19" fill="none" xmlns="http://www.w3.org/2000/svg">
                                     <path d="M15.2 15.089V13.3L19.95 16.15L15.2 19V17.014C12.2763 16.5963 9.73874 14.6855 8.55276 11.918L8.55 11.9117L8.54725 11.918C7.19998 15.0617 4.10883 17.1 0.688588 17.1H0V15.2H0.688588C3.34878 15.2 5.753 13.6146 6.80091 11.1695L7.51643 9.5L6.80091 7.83047C5.753 5.38534 3.34878 3.8 0.688588 3.8H0V1.9H0.688588C4.10883 1.9 7.19998 3.93829 8.54725 7.08199L8.55 7.08834L8.55276 7.08199C9.73874 4.31452 12.2763 2.40371 15.2 1.98598V0L19.95 2.85L15.2 5.7V3.911C13.0403 4.31075 11.185 5.76337 10.2991 7.83047L9.5836 9.5L10.2991 11.1695C11.185 13.2366 13.0403 14.6893 15.2 15.089Z" fill="currentColor" />
                                 </svg>
                             </button>
                         </div>
 
-                        <button className="w-full text-lg bg-gray-900 text-white py-3 mt-2 font-semibold">
-                            BUY NOW
+                        <button 
+                            onClick={() => {
+                                const serializableProduct = {
+                                  id: product.id,
+                                  name: product.name,
+                                  price: product.price,
+                                  image: product.image,
+                                  description: product.description,
+                                  categoryId: product.categoryId,
+                                  stock: product.stock,
+                                };
+                                dispatch(addToCartWithQty({ 
+                                  product: serializableProduct as any,
+                                  quantity: qty 
+                                }));
+                                // Store flag and product data directly to localStorage for Buy Now flow
+                                localStorage.setItem("buyNowMode", "true");
+                                try {
+                                  const currentCart = JSON.parse(localStorage.getItem("cart") || "[]");
+                                  const updatedCart = [...currentCart];
+                                  const existingIndex = updatedCart.findIndex((item: any) => item.id === serializableProduct.id);
+                                  if (existingIndex >= 0) {
+                                    updatedCart[existingIndex].quantity = (updatedCart[existingIndex].quantity || 1) + qty;
+                                  } else {
+                                    updatedCart.push({ ...serializableProduct, quantity: qty });
+                                  }
+                                  localStorage.setItem("cart", JSON.stringify(updatedCart));
+                                } catch (err) {
+                                  console.error("Error storing to localStorage:", err);
+                                }
+                                router.push('/Cart');
+                            }}
+                            disabled={product.stock === 0}
+                            className="w-full text-lg bg-gray-900 text-white py-3 mt-2 font-semibold hover:bg-gray-800 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
+                        >
+                            {product.stock === 0 ? "OUT OF STOCK" : "BUY NOW"}
                         </button>
                         {/* COLLAPSIBLE DESCRIPTION */}
                         <div className="border-b border-slate-200 pb-4">
@@ -219,16 +272,9 @@ const ProductDetails = ({ product }: { product: Product }) => {
                                     }`}
                             >
                                 <div className="space-y-3">
-                                    {/* {Object.entries(product.description).map(
-                                        ([label, value], idx) => (
-                                            <div key={idx} className="flex">
-                                                <span className="max-w-24 w-full text-gray-700 text-lg font-semibold">
-                                                    {label}:
-                                                </span>
-                                                <span className="text-gray-700 text-lg font-normal">{value}</span>
-                                            </div>
-                                        )
-                                    )} */}
+                                    <p className="text-gray-700 text-base font-normal leading-relaxed whitespace-pre-wrap">
+                                        {product.description || "No description available"}
+                                    </p>
                                 </div>
                             </div>
                         </div>
@@ -330,7 +376,7 @@ const ProductDetails = ({ product }: { product: Product }) => {
                                 <div className="w-full flex flex-col xl:flex-row gap-8 items-start xl:items-center justify-between bg-white py-6">
                                     {/* Left Section */}
                                     <div className="flex items-center gap-4">
-                                        <span className="text-5xl font-bold text-[#111827]">4.8</span>
+                                        <span className="text-5xl font-bold text-[#111827]">{productRating}</span>
 
                                         <div className="flex flex-col">
                                             <span className="text-sm font-semibold text-[#111827]">
@@ -339,14 +385,22 @@ const ProductDetails = ({ product }: { product: Product }) => {
 
                                             {/* Stars */}
                                             <div className="flex items-center gap-1 mt-1">
-                                                {[1, 2, 3, 4, 5].map((i) => (
+                                                {Array(Math.floor(productRating))
+                                                    .fill(null)
+                                                    .map((_, i) => (
+                                                        <Star
+                                                            key={i}
+                                                            size={18}
+                                                            className="fill-yellow-400 text-yellow-400"
+                                                        />
+                                                    ))}
+                                                {productRating % 1 >= 0.5 && (
                                                     <Star
-                                                        key={i}
                                                         size={18}
-                                                        className="fill-yellow-400 text-yellow-400"
+                                                        className="fill-yellow-400 text-yellow-400 opacity-50"
                                                     />
-                                                ))}
-                                                <span className="text-sm text-[#6B7280] mt-1">(5k+ Reviews)</span>
+                                                )}
+                                                <span className="text-sm text-[#6B7280] mt-1">({productRating})</span>
                                             </div>
                                         </div>
                                     </div>

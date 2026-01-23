@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import ProductCard from "@/components/sections/ProductCard";
 import React from "react";
@@ -13,6 +13,24 @@ interface JustForYouProps {
 
 export default function JustForYou({ products, categories }: JustForYouProps) {
   const [activeCategory, setActiveCategory] = useState("BASEBALL CAPS");
+  const [isMounted, setIsMounted] = useState(false);
+
+  // Only shuffle on client after hydration to avoid hydration mismatch
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
+  // Get random 8 products (2 rows x 4 columns) - only after mount
+  const randomProducts = useMemo(() => {
+    if (products.length === 0) return [];
+    // During SSR/hydration, just return first 8 products
+    if (!isMounted) {
+      return products.slice(0, 8);
+    }
+    // After hydration on client, shuffle and return 8 random products
+    const shuffled = [...products].sort(() => Math.random() - 0.5);
+    return shuffled.slice(0, 8);
+  }, [products, isMounted]);
 
   return (
     <section className="w-full max-w-[1737px] mx-auto px-4 sm:px-6 lg:px-4">
@@ -47,9 +65,9 @@ export default function JustForYou({ products, categories }: JustForYouProps) {
         </nav>
       </div>
 
-      {/* Products Grid */}
+      {/* Products Grid - 2 rows only (8 products) */}
       <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-        {products.length > 0 && products.map((product: Product) => (
+        {randomProducts.length > 0 && randomProducts.map((product: Product) => (
           <ProductCard key={product.id} product={product} variant="best-ShopOne" />
         ))}
       </div>
@@ -57,7 +75,7 @@ export default function JustForYou({ products, categories }: JustForYouProps) {
       {/* See All Button */}
       <div className="mt-8 sm:mt-10 md:mt-12 lg:mt-14 flex items-center justify-center">
         <Link
-          href="#"
+          href="/ShopOne"
           className="inline-flex items-center justify-center bg-gray-900 hover:bg-gray-800 text-white text-sm sm:text-base font-semibold px-8 sm:px-10 md:px-12 py-3 sm:py-3.5 shadow-md hover:shadow-lg transition-all duration-200 uppercase tracking-wide"
         >
           SEE ALL PRODUCT

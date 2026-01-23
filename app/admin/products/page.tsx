@@ -17,6 +17,7 @@ import { getProducts } from "./actions"
 import Link from "next/link"
 import Image from "next/image"
 import { DeleteProductButton } from "./delete-product-button"
+import { ProductImageCarousel } from "@/components/product-image-carousel"
 
 export default async function ProductsPage() {
     const result = await getProducts()
@@ -73,41 +74,46 @@ export default async function ProductsPage() {
                                                     </TableCell>
                                                 </TableRow>
                                             ) : (
-                                                result.data.map((product) => (
-                                                    <TableRow key={product.id}>
-                                                        <TableCell>
-                                                            {product.image ? (
-                                                                <Image
-                                                                    src={product.image}
-                                                                    alt={product.name}
-                                                                    width={40}
-                                                                    height={40}
-                                                                    className="rounded object-cover"
+                                                result.data.map((product) => {
+                                                    const images = (product as any).images?.map((img: any) => img.imageUrl) || []
+                                                    const displayImages = images.length > 0 ? images : (product.image ? [product.image] : [])
+
+                                                    return (
+                                                        <TableRow key={product.id}>
+                                                            <TableCell>
+                                                                {displayImages.length > 0 ? (
+                                                                    <Image
+                                                                        src={displayImages[0]}
+                                                                        alt={product.name}
+                                                                        width={40}
+                                                                        height={40}
+                                                                        className="rounded object-cover"
+                                                                    />
+                                                                ) : (
+                                                                    <div className="w-10 h-10 bg-muted rounded flex items-center justify-center text-xs text-muted-foreground">
+                                                                        No image
+                                                                    </div>
+                                                                )}
+                                                            </TableCell>
+                                                            <TableCell className="font-medium">
+                                                                {product.name}
+                                                            </TableCell>
+                                                            <TableCell>{product.price}</TableCell>
+                                                            <TableCell>{product.category.name}</TableCell>
+                                                            <TableCell className="text-right space-x-2">
+                                                                <Button asChild variant="outline" size="sm">
+                                                                    <Link href={`/admin/products/${product.id}/edit`}>
+                                                                        Edit
+                                                                    </Link>
+                                                                </Button>
+                                                                <DeleteProductButton
+                                                                    id={product.id}
+                                                                    name={product.name}
                                                                 />
-                                                            ) : (
-                                                                <div className="w-10 h-10 bg-muted rounded flex items-center justify-center text-xs text-muted-foreground">
-                                                                    No image
-                                                                </div>
-                                                            )}
-                                                        </TableCell>
-                                                        <TableCell className="font-medium">
-                                                            {product.name}
-                                                        </TableCell>
-                                                        <TableCell>{product.price}</TableCell>
-                                                        <TableCell>{product.category.name}</TableCell>
-                                                        <TableCell className="text-right space-x-2">
-                                                            <Button asChild variant="outline" size="sm">
-                                                                <Link href={`/admin/products/${product.id}/edit`}>
-                                                                    Edit
-                                                                </Link>
-                                                            </Button>
-                                                            <DeleteProductButton
-                                                                id={product.id}
-                                                                name={product.name}
-                                                            />
-                                                        </TableCell>
-                                                    </TableRow>
-                                                ))
+                                                            </TableCell>
+                                                        </TableRow>
+                                                    )
+                                                })
                                             )}
                                         </TableBody>
                                     </Table>
