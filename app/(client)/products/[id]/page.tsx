@@ -57,8 +57,19 @@ export default async function ProductDetailsPage({
     }
   });
 
-  // Shuffle and take 8 random products
-  const shuffledProducts = allProducts.sort(() => Math.random() - 0.5).slice(0, 8);
+  // Shuffle and take 8 random products, filter out those with null images
+  const shuffledProducts = allProducts
+    .filter(product => product.image !== null)
+    .sort(() => Math.random() - 0.5)
+    .slice(0, 8) as Array<{
+      id: number;
+      name: string;
+      price: number;
+      image: string;
+      stock: number;
+      description: string;
+      categoryId: number;
+    }>;
   const relatedProducts = shuffledProducts;
 
   return (

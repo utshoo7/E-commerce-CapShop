@@ -6,12 +6,11 @@ import prisma from '@/lib/prisma';
 export async function GET(request: NextRequest) {
   return withRole(request, 'ADMIN', async (user) => {
     try {
-      const users = await prisma.user.findMany({
+      const admins = await prisma.admin.findMany({
         select: {
           id: true,
           name: true,
           email: true,
-          role: true,
           isActive: true,
           isBlocked: true,
           createdAt: true,
@@ -22,14 +21,14 @@ export async function GET(request: NextRequest) {
       return NextResponse.json(
         {
           success: true,
-          data: users,
+          data: admins,
         },
         { status: 200 }
       );
     } catch (error) {
-      console.error('Error fetching users:', error);
+      console.error('Error fetching admins:', error);
       return NextResponse.json(
-        { success: false, error: 'Failed to fetch users' },
+        { success: false, error: 'Failed to fetch admins' },
         { status: 500 }
       );
     }
@@ -49,7 +48,7 @@ export async function PATCH(request: NextRequest) {
         );
       }
 
-      const updatedUser = await prisma.user.update({
+      const updatedAdmin = await prisma.admin.update({
         where: { id: userId },
         data: {
           ...(typeof isActive === 'boolean' && { isActive }),
@@ -59,7 +58,6 @@ export async function PATCH(request: NextRequest) {
           id: true,
           name: true,
           email: true,
-          role: true,
           isActive: true,
           isBlocked: true,
         },
@@ -68,14 +66,14 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json(
         {
           success: true,
-          data: updatedUser,
+          data: updatedAdmin,
         },
         { status: 200 }
       );
     } catch (error) {
-      console.error('Error updating user:', error);
+      console.error('Error updating admin:', error);
       return NextResponse.json(
-        { success: false, error: 'Failed to update user' },
+        { success: false, error: 'Failed to update admin' },
         { status: 500 }
       );
     }

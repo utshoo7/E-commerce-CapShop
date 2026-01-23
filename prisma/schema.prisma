@@ -69,6 +69,7 @@ model Product {
   stock       Int      @default(0)
   category    Category @relation(fields: [categoryId], references: [id])
   images      ProductImage[]
+  reviews     Review[]
 
   @@index([stock])
 }
@@ -100,6 +101,7 @@ model Customer {
   updatedAt     DateTime  @updatedAt
   
   orders        Order[]
+  reviews       Review[]
 
   @@index([isActive])
   @@map("customer")
@@ -181,4 +183,22 @@ model OrderItem {
   order Order @relation(fields: [orderId], references: [id])
 
   @@map("order_item")
+}
+
+model Review {
+  id          Int       @id @default(autoincrement())
+  productId   Int
+  customerId  String
+  rating      Int       // 1-5 stars
+  title       String
+  comment     String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  product     Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  customer    Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@index([customerId])
+  @@map("review")
 }

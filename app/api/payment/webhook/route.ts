@@ -237,6 +237,9 @@ async function handleChargeRefunded(event: any, timestamp: string) {
     // Find session by Stripe session ID
     let sessions;
     try {
+      if (!stripe) {
+        throw new Error("Stripe is not initialized");
+      }
       sessions = await stripe.checkout.sessions.list({ 
         limit: 100,
         // Note: Stripe API doesn't support filtering by sessionId in list

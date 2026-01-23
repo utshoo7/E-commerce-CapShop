@@ -1,3 +1,12 @@
+***Update Project on GitHub ***
+
+
+git add .
+git commit -m "Updated Project"
+git push
+
+
+
 Tech Stack Overview - Softzino E-Commerce Platform
 
 FRONTEND

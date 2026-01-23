@@ -1,6 +1,6 @@
 // prisma/seed-permissions.ts
 import prisma from '@/lib/prisma';
-import { Role, PermissionType } from '@prisma/client';
+import { Role, PermissionType } from '@/app/generated/prisma/client';
 
 // Define default permissions for each role
 const rolePermissions: Record<Role, PermissionType[]> = {

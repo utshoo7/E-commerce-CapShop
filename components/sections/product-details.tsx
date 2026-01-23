@@ -11,6 +11,8 @@ import { useAppDispatch } from "@/store/hooks";
 import { addToCartWithQty } from "@/store/cartSlice";
 import { addToCompare } from "@/store/compareSlice";
 import { ProductImageCarousel } from "@/components/product-image-carousel";
+import { ReviewForm } from "@/components/ReviewForm";
+import { ReviewsList } from "@/components/ReviewsList";
 import { getRandomRating } from "@/lib/rating";
 import { Toaster, toast } from "sonner";
 
@@ -25,12 +27,41 @@ const ProductDetails = ({ product }: { product: Product & { images?: Array<{ id:
     const [qty, setQty] = useState(1);
     const [productRating, setProductRating] = useState(0);
     const [isMounted, setIsMounted] = useState(false);
+    const [isLoggedIn, setIsLoggedIn] = useState(false);
+    const [showReviewForm, setShowReviewForm] = useState(false);
+    const [reviewRefresh, setReviewRefresh] = useState(0);
 
     // Generate random rating only on client side to avoid hydration mismatch
     useEffect(() => {
         setProductRating(getRandomRating());
         setIsMounted(true);
+        checkLoginStatus();
     }, [product.id]);
+
+    const checkLoginStatus = async () => {
+        try {
+            const response = await fetch("/api/auth/customer/profile");
+            setIsLoggedIn(response.ok);
+        } catch (error) {
+            setIsLoggedIn(false);
+        }
+    };
+
+    const handleWriteReview = () => {
+        if (!isLoggedIn) {
+            toast.error("You need to log in first to write a review");
+            setTimeout(() => {
+                router.push("/login/signup");
+            }, 1500);
+            return;
+        }
+        setShowReviewForm(!showReviewForm);
+    };
+
+    const handleReviewSubmitted = () => {
+        setShowReviewForm(false);
+        setReviewRefresh((prev) => prev + 1);
+    };
 
     const handleAddToCompare = () => {
         dispatch(addToCompare({
@@ -369,49 +400,46 @@ const ProductDetails = ({ product }: { product: Product & { images?: Array<{ id:
                                 )}
                             </button>
                             <div
-                                className={`transition-all duration-300 overflow-hidden ${openReviews ? "max-h-[500px] mt-4" : "max-h-0"
+                                className={`transition-all duration-300 ${openReviews ? "max-h-none mt-4 overflow-visible" : "max-h-0 overflow-hidden"
                                     }`}
                             >
                                 {/* Reviews */}
-                                <div className="w-full flex flex-col xl:flex-row gap-8 items-start xl:items-center justify-between bg-white py-6">
-                                    {/* Left Section */}
-                                    <div className="flex items-center gap-4">
-                                        <span className="text-5xl font-bold text-[#111827]">{productRating}</span>
-
-                                        <div className="flex flex-col">
-                                            <span className="text-sm font-semibold text-[#111827]">
-                                                Average Rating
-                                            </span>
-
-                                            {/* Stars */}
-                                            <div className="flex items-center gap-1 mt-1">
-                                                {Array(Math.floor(productRating))
-                                                    .fill(null)
-                                                    .map((_, i) => (
-                                                        <Star
-                                                            key={i}
-                                                            size={18}
-                                                            className="fill-yellow-400 text-yellow-400"
-                                                        />
-                                                    ))}
-                                                {productRating % 1 >= 0.5 && (
-                                                    <Star
-                                                        size={18}
-                                                        className="fill-yellow-400 text-yellow-400 opacity-50"
-                                                    />
-                                                )}
-                                                <span className="text-sm text-[#6B7280] mt-1">({productRating})</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    {/* Right Buttons */}
-                                    <div className="flex flex-col items-center gap-5">
-                                        <button className="px-6 py-3 text-sm font-semibold text-white bg-[#111827]">
+                                <div className="w-full space-y-6 bg-white py-6">
+                                    {/* Action Buttons */}
+                                    <div className="flex flex-col sm:flex-row gap-3 justify-between items-start sm:items-center">
+                                        <button
+                                            onClick={handleWriteReview}
+                                            className="px-6 py-3 text-sm font-semibold text-white bg-gray-900 hover:bg-gray-800 transition-colors rounded"
+                                        >
                                             WRITE A REVIEW
                                         </button>
-                                        <button className="text-sm font-semibold text-[#111827] underline">
+                                        <button
+                                            onClick={() => {
+                                                const reviewsSection = document.getElementById("reviews-list-section");
+                                                if (reviewsSection) {
+                                                    reviewsSection.scrollIntoView({ behavior: "smooth" });
+                                                }
+                                            }}
+                                            className="text-sm font-semibold text-gray-900 underline hover:text-gray-700"
+                                        >
                                             SEE ALL REVIEWS
                                         </button>
+                                    </div>
+
+                                    {/* Review Form */}
+                                    {showReviewForm && isLoggedIn && (
+                                        <ReviewForm
+                                            productId={product.id}
+                                            onReviewSubmitted={handleReviewSubmitted}
+                                        />
+                                    )}
+
+                                    {/* Reviews List */}
+                                    <div id="reviews-list-section">
+                                        <ReviewsList
+                                            productId={product.id}
+                                            refreshTrigger={reviewRefresh}
+                                        />
                                     </div>
                                 </div>
                             </div>

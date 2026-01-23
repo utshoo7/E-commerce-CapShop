@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { CheckCircle, Loader, AlertCircle } from "lucide-react";
+import { Suspense } from "react";
 
 interface PaymentData {
   orderId: number;
@@ -15,7 +16,7 @@ interface PaymentData {
   itemCount: number;
 }
 
-export default function PaymentSuccess() {
+function PaymentSuccessContent() {
   const searchParams = useSearchParams();
   const sessionId = searchParams.get("sessionId");
   const [loading, setLoading] = useState(true);
@@ -189,5 +190,13 @@ export default function PaymentSuccess() {
         ) : null}
       </div>
     </div>
+  );
+}
+
+export default function PaymentSuccess() {
+  return (
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center"><Loader className="w-12 h-12 text-green-600 animate-spin" /></div>}>
+      <PaymentSuccessContent />
+    </Suspense>
   );
 }

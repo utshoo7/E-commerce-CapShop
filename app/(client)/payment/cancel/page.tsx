@@ -2,8 +2,9 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { XCircle, AlertCircle } from "lucide-react";
+import { Suspense } from "react";
 
-export default function PaymentCancel() {
+function PaymentCancelContent() {
   const searchParams = useSearchParams();
   const sessionId = searchParams.get("sessionId");
 
@@ -77,5 +78,13 @@ export default function PaymentCancel() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function PaymentCancel() {
+  return (
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Loading...</div>}>
+      <PaymentCancelContent />
+    </Suspense>
   );
 }

@@ -5,7 +5,7 @@ let stripe: Stripe | null = null;
 
 if (process.env.STRIPE_SECRET_KEY) {
   stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
-    apiVersion: "2024-06-20",
+    apiVersion: "2025-12-15.clover",
   });
 } else {
   console.warn("⚠️ STRIPE_SECRET_KEY is not configured - Stripe payments will be unavailable");
@@ -126,6 +126,10 @@ export async function retrieveSession(sessionId: string) {
       throw new Error("Session ID is required");
     }
 
+    if (!stripe) {
+      throw new Error("Stripe is not configured");
+    }
+
     const session = await stripe.checkout.sessions.retrieve(sessionId);
     
     if (!session) {
@@ -165,6 +169,10 @@ export function constructEvent(body: string, sig: string, secret: string) {
       throw new Error("Missing webhook parameters");
     }
 
+    if (!stripe) {
+      throw new Error("Stripe is not configured");
+    }
+
     const event = stripe.webhooks.constructEvent(body, sig, secret);
     
     if (!event) {
@@ -183,6 +191,10 @@ export async function refundPayment(paymentIntentId: string, reason?: string) {
   try {
     if (!paymentIntentId) {
       throw new Error("Payment Intent ID is required");
+    }
+
+    if (!stripe) {
+      throw new Error("Stripe is not configured");
     }
 
     const refund = await stripe.refunds.create({
