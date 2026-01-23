@@ -11,7 +11,7 @@ import { IoIosArrowDown } from "react-icons/io";
 import { GiReturnArrow } from "react-icons/gi";
 import { MdOutlinePrivacyTip } from "react-icons/md";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { setCart } from "@/store/cartSlice";
+import { setCart, clearCart } from "@/store/cartSlice";
 import { useToast } from "@/hooks/use-toast";
 import RelatedProduct from "@/components/shared/RelatedProduct";
 import CreateAccountModal from "@/components/CreateAccountModal";
@@ -118,6 +118,19 @@ export default function Checkout() {
         } catch {
           // Ignore invalid stored selection
         }
+      }
+    }
+
+    // Load the saved shipping selection from cart
+    const savedShipping = localStorage.getItem("shippingSelection");
+    if (savedShipping) {
+      try {
+        const parsedShipping = JSON.parse(savedShipping);
+        if (parsedShipping && parsedShipping.label && typeof parsedShipping.price === "number") {
+          setShippingSelected(parsedShipping);
+        }
+      } catch {
+        // Ignore invalid stored shipping selection
       }
     }
   }, []);
@@ -260,6 +273,12 @@ export default function Checkout() {
                 (item) => !orderedIds.has(item.id)
               );
               dispatch(setCart(remainingItems));
+              
+              // If all items were ordered, clear the entire cart
+              if (remainingItems.length === 0) {
+                dispatch(clearCart());
+              }
+              
               router.push(`/user/orders/${newOrderId}`);
               return;
             }
@@ -300,6 +319,12 @@ export default function Checkout() {
               (item) => !orderedIds.has(item.id)
             );
             dispatch(setCart(remainingItems));
+            
+            // If all items were ordered, clear the entire cart
+            if (remainingItems.length === 0) {
+              dispatch(clearCart());
+            }
+            
             // Update order to COD since online payment failed
             try {
               await fetch(`/api/orders/${newOrderId}`, {
@@ -330,6 +355,12 @@ export default function Checkout() {
         (item) => !orderedIds.has(item.id)
       );
       dispatch(setCart(remainingItems));
+      
+      // If all items were ordered, clear the entire cart
+      if (remainingItems.length === 0) {
+        dispatch(clearCart());
+      }
+      
       if (typeof window !== "undefined") {
         localStorage.removeItem(checkoutSelectionKey);
       }

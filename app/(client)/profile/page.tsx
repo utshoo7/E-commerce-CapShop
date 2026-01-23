@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import React from "react";
+import { useAppDispatch } from "@/store/hooks";
+import { clearCart } from "@/store/cartSlice";
 
 interface Order {
   id: number;
@@ -40,6 +42,7 @@ interface CustomerData {
 
 export default function ProfilePage() {
   const router = useRouter();
+  const dispatch = useAppDispatch();
   const [customerData, setCustomerData] = useState<CustomerData | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [isLoadingOrders, setIsLoadingOrders] = useState(true);
@@ -103,6 +106,8 @@ export default function ProfilePage() {
     setIsLoggingOut(true);
     try {
       await fetch('/api/auth/customer/logout', { method: 'POST' });
+      // Clear cart from Redux store
+      dispatch(clearCart());
       router.push("/");
     } catch (error) {
       console.error('Logout error:', error);

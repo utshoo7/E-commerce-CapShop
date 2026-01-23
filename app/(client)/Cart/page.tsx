@@ -113,6 +113,11 @@ export default function Cart() {
                 checkoutSelectionKey,
                 JSON.stringify(selectedItems)
             );
+            // Save the selected shipping option
+            localStorage.setItem(
+                "shippingSelection",
+                JSON.stringify(shippingSelected)
+            );
         }
         router.push("/Checkout");
     };

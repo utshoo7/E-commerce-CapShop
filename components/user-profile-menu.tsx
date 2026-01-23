@@ -5,6 +5,8 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { HiEllipsisVertical } from 'react-icons/hi2'
 import Image from 'next/image'
+import { useAppDispatch } from '@/store/hooks'
+import { clearCart } from '@/store/cartSlice'
 
 interface CustomerData {
   id: string
@@ -35,6 +37,7 @@ interface OrderItem {
 
 export function UserProfileMenu() {
   const router = useRouter()
+  const dispatch = useAppDispatch()
   const [isOpen, setIsOpen] = useState(false)
   const [customer, setCustomer] = useState<CustomerData | null>(null)
   const [isPending, setIsPending] = useState(true)
@@ -119,6 +122,9 @@ export function UserProfileMenu() {
     } catch (error) {
       console.error('Error logging out:', error);
     }
+    
+    // Clear cart from Redux store
+    dispatch(clearCart())
     
     setIsOpen(false)
     setCustomer(null)

@@ -90,12 +90,15 @@ export async function POST(request: NextRequest) {
     }
 
     const baseUrl = `${protocol}://${host}`;
-    const successUrl = `${baseUrl}/payment/success?sessionId=CHECKOUT_SESSION_ID&orderId=${orderId}`;
+    // Use Stripe's {CHECKOUT_SESSION_ID} placeholder format (with curly braces)
+    const successUrl = `${baseUrl}/payment/success?sessionId={CHECKOUT_SESSION_ID}&orderId=${orderId}`;
     const cancelUrl = `${baseUrl}/payment/cancel?orderId=${orderId}`;
 
-    // Validate URLs before sending to Stripe
+    // Validate URLs before sending to Stripe (replace placeholder for validation)
     try {
-      new URL(successUrl);
+      // Replace Stripe placeholder temporarily for URL validation
+      const testSuccessUrl = successUrl.replace('{CHECKOUT_SESSION_ID}', 'test_session_id');
+      new URL(testSuccessUrl);
       new URL(cancelUrl);
     } catch (urlError) {
       console.error("Invalid URL constructed:", { baseUrl, successUrl, cancelUrl, urlError });

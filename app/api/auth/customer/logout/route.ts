@@ -18,6 +18,7 @@ export async function POST(request: NextRequest) {
       {
         success: true,
         message: "Logged out successfully",
+        clearCart: true,
       },
       { status: 200 }
     );
