@@ -20,13 +20,13 @@ import { OrderStatusForm } from "../order-status-form"
 
 const statusBadgeClass = (status: string) => {
     switch (status) {
-        case "delivered":
+        case "DELIVERED":
             return "bg-emerald-100 text-emerald-700 border-emerald-200"
-        case "processing":
+        case "PROCESSING":
             return "bg-amber-100 text-amber-700 border-amber-200"
-        case "shipped":
+        case "SHIPPED":
             return "bg-sky-100 text-sky-700 border-sky-200"
-        case "cancelled":
+        case "CANCELLED":
             return "bg-rose-100 text-rose-700 border-rose-200"
         default:
             return "bg-slate-100 text-slate-700 border-slate-200"
@@ -37,7 +37,7 @@ const formatStatus = (status: string) =>
     status ? status[0].toUpperCase() + status.slice(1) : "Unknown"
 
 const normalizeStatus = (status: string): OrderStatus =>
-    ORDER_STATUSES.includes(status as OrderStatus) ? (status as OrderStatus) : "pending"
+    ORDER_STATUSES.includes(status as OrderStatus) ? (status as OrderStatus) : "PENDING"
 
 export default async function OrderDetailsPage({
     params,

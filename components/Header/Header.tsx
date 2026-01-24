@@ -109,9 +109,7 @@ export default function Header() {
 
                         {/* Promo */}
                         <div className="hidden sm:block text-center flex-1 relative z-10">
-                            <p className="font-normal leading-6 tracking-wide underline">
-                                Get 20% Off the new summer collection
-                            </p>
+                            
                         </div>
                         {/* Login/Register */}
                 <div className="text-right relative z-10 flex gap-2">

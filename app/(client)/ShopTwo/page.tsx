@@ -1,3 +1,4 @@
+import Link from "next/link";
 import Breadcrumb from "@/components/shared/Breadcrumb";
 
 export default function ShopTwo() {
@@ -86,9 +87,11 @@ export default function ShopTwo() {
                   <button className="px-8 py-3 rounded-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-semibold hover:shadow-lg hover:scale-105 transition-all duration-300 border border-indigo-700">
                     Notify Me
                   </button>
-                  <button className="px-8 py-3 rounded-full border-2 border-indigo-300 text-indigo-700 font-semibold hover:border-indigo-600 hover:text-indigo-900 hover:bg-indigo-50 transition-all duration-300">
-                    Continue Shopping
-                  </button>
+                  <Link href="/ShopOne">
+                    <button className="px-8 py-3 rounded-full border-2 border-indigo-300 text-indigo-700 font-semibold hover:border-indigo-600 hover:text-indigo-900 hover:bg-indigo-50 transition-all duration-300">
+                      Continue Shopping
+                    </button>
+                  </Link>
                 </div>
 
                 {/* Loading animation */}

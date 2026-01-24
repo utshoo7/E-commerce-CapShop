@@ -291,8 +291,8 @@ export default function Checkout() {
             try {
               new URL(paymentData.data.checkoutUrl);
               console.log("Redirecting to Stripe checkout:", paymentData.data.checkoutUrl);
-              // Redirect to Stripe checkout
-              router.push(paymentData.data.checkoutUrl);
+              // Open Stripe checkout in a new tab
+              window.open(paymentData.data.checkoutUrl, "_blank");
               return;
             } catch (urlError) {
               console.error("Invalid checkout URL:", paymentData.data.checkoutUrl, urlError);

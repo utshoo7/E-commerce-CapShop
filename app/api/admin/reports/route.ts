@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { unstable_noStore as noStore } from "next/cache"
 import prisma from "@/lib/prisma"
+import { CANCELLED } from "dns"
 
 export async function GET(request: NextRequest) {
   // Disable caching to always get fresh data
@@ -22,11 +23,11 @@ export async function GET(request: NextRequest) {
     const reports = orders.map((order) => {
       // Map lowercase status values to display status
       const statusMap: { [key: string]: string } = {
-        pending: "Pending",
-        processing: "Processing",
-        shipped: "Shipped",
-        delivered: "Delivered",
-        cancelled: "Cancelled",
+        PENDING: "Pending",
+        PROCESSING: "Processing",
+        SHIPPED: "Shipped",
+        DELIVERED: "Delivered",
+        CANCELLED: "Cancelled",
       }
 
       const totalQuantity = order.items.reduce((sum, item) => sum + item.quantity, 0)

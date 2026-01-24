@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { constructEvent, stripe } from "@/lib/stripe";
+import Stripe from "stripe";
 import prisma from "@/lib/prisma";
 
 const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET || "";
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "");
 
 // Webhook handler with comprehensive error handling and logging
 export async function POST(request: NextRequest) {
@@ -43,7 +44,7 @@ export async function POST(request: NextRequest) {
     // Construct and verify the event
     let event;
     try {
-      event = constructEvent(body, sig, webhookSecret);
+      event = stripe.webhooks.constructEvent(body, sig, webhookSecret);
     } catch (signatureError) {
       console.error(`[${timestamp}] Webhook signature verification failed:`, signatureError);
       return NextResponse.json(

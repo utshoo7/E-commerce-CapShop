@@ -30,7 +30,7 @@ export async function main() {
         const hashedPassword = await bcrypt.hash('admin123456', 10);
         await prisma.admin.create({
             data: {
-                name: 'Admin User',
+                name: ' UTSHO ',
                 email: 'admin@example.com',
                 password: hashedPassword,
                 isActive: true,

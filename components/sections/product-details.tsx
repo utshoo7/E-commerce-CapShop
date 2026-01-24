@@ -178,8 +178,7 @@ const ProductDetails = ({ product }: { product: Product & { images?: Array<{ id:
                                     <span className="text-lg font-semibold">Flat 20% </span>
                                     Off on orders above
                                     <span className="text-lg font-semibold"> ৳ 2000</span>
-                                    , Use Code:
-                                    <span className="font-semibold"> HIUKLS34</span>
+                                   
                                 </p>
                             </div>
                         </div>

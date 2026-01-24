@@ -65,8 +65,8 @@ export async function GET(request: NextRequest) {
     const PROFIT_PER_ITEM = 100
     
     const calculateProfit = (orders: any[]) => {
-      return orders.reduce((sum, order) => {
-        const itemCount = order.items.reduce((total, item) => total + item.quantity, 0)
+      return orders.reduce((sum: number, order: any) => {
+        const itemCount = order.items.reduce((total: number, item: any) => total + item.quantity, 0)
         return sum + (itemCount * PROFIT_PER_ITEM)
       }, 0)
     }

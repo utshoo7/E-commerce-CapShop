@@ -58,3 +58,14 @@ export async function createCheckoutSession({
     })),
   });
 }
+
+export async function getSessionPaymentDetails(sessionId: string) {
+  const session = await stripe.checkout.sessions.retrieve(sessionId);
+  
+  return {
+    orderId: session.metadata?.orderId,
+    status: session.status,
+    paymentStatus: session.payment_status,
+    amountTotal: session.amount_total,
+  };
+}

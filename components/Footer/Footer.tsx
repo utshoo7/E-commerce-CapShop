@@ -89,7 +89,7 @@ export default function Footer() {
                 <div className="max-w-[1737px] mx-auto px-4 sm:px-6 lg:px-8">
                     <div className="flex flex-col sm:flex-row items-center justify-center">
                         <p className="text-xs sm:text-sm text-gray-400 text-center sm:text-left">
-                            ©  <span className="text-white font-semibold">UTSHO </span>. All Rights Reserved.
+                            © <span className="text-white font-semibold"> UTSHO </span>. All Rights Reserved.
                         </p>
                     </div>
                 </div>

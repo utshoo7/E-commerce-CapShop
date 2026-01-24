@@ -30,9 +30,10 @@ interface ReportData {
   header: string
   type: string
   status: string
-  target: string
-  limit: string
+  target?: string
+  limit?: string
   reviewer: string
+  quantity: number
 }
 
 export default function Page() {

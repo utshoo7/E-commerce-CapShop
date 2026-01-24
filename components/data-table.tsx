@@ -113,6 +113,8 @@ export const schema = z.object({
   status: z.string(),
   quantity: z.number(),
   reviewer: z.string(),
+  target: z.string().optional(),
+  limit: z.string().optional(),
 })
 
 // Create a separate component for the drag handle
