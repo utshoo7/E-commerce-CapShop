@@ -29,13 +29,14 @@ export async function GET(request: NextRequest) {
         cancelled: "Cancelled",
       }
 
+      const totalQuantity = order.items.reduce((sum, item) => sum + item.quantity, 0)
+
       return {
         id: order.id,
         header: `Order #${order.id}`,
         type: "Order",
         status: statusMap[order.status.toLowerCase()] || order.status,
-        target: order.items.length.toString(),
-        limit: order.items.reduce((sum, item) => sum + item.quantity, 0).toString(),
+        quantity: totalQuantity,
         reviewer: order.fullName,
         total: order.total,
         email: order.email,
