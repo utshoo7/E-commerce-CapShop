@@ -8,7 +8,6 @@ import { removeFromCompare, clearCompare, addToCompare } from "@/store/compareSl
 import { addToCart } from "@/store/cartSlice";
 import Link from "next/link";
 import { Toaster, toast } from "sonner";
-import { getRandomRating } from "@/lib/rating";
 
 // ======================
 // TYPES
@@ -19,7 +18,8 @@ export interface CompareProduct {
   price: number;
   oldPrice?: number;
   stock: string;
-  rating?: number;
+  rating?: number | null;
+  ratingLabel?: string;
   fabric?: string;
   colors?: string[];
   weight?: string;
@@ -43,6 +43,8 @@ export default function Compare() {
   const [isMounted, setIsMounted] = useState(false);
   const [showAddProductsDropdown, setShowAddProductsDropdown] = useState(false);
   const [allProducts, setAllProducts] = useState<any[]>([]);
+  const [productRatings, setProductRatings] = useState<Record<number, { rating: number | null; label: string }>>({});
+  const [categoryNames, setCategoryNames] = useState<Record<number, string>>({});
 
   useEffect(() => {
     setIsMounted(true);
@@ -70,15 +72,69 @@ export default function Compare() {
     fetchAllProducts();
   }, [isMounted]);
 
-  // Create a map of random ratings for products (memoized)
-  const productRatings = useMemo(() => {
-    const ratings: Record<number, number> = {};
-    compareItemsFromRedux.forEach(item => {
-      if (!ratings[item.id]) {
-        ratings[item.id] = getRandomRating();
+  // Fetch ratings for compared products
+  useEffect(() => {
+    const fetchRatings = async () => {
+      const ratings: Record<number, { rating: number | null; label: string }> = {};
+      
+      for (const item of compareItemsFromRedux) {
+        try {
+          const response = await fetch(`/api/products/${item.id}/rating`);
+          const data = await response.json();
+          
+          if (data.averageRating !== null) {
+            ratings[item.id] = {
+              rating: data.averageRating,
+              label: `(${data.averageRating}) - ${data.totalReviews} ${data.totalReviews === 1 ? 'review' : 'reviews'}`,
+            };
+          } else {
+            ratings[item.id] = {
+              rating: null,
+              label: 'No Reviews Yet',
+            };
+          }
+        } catch (error) {
+          console.error(`Error fetching rating for product ${item.id}:`, error);
+          ratings[item.id] = {
+            rating: null,
+            label: 'No Reviews Yet',
+          };
+        }
       }
-    });
-    return ratings;
+      
+      setProductRatings(ratings);
+    };
+
+    if (compareItemsFromRedux.length > 0) {
+      fetchRatings();
+    }
+  }, [compareItemsFromRedux]);
+
+  // Fetch category names for compared products
+  useEffect(() => {
+    const fetchCategoryNames = async () => {
+      const categories: Record<number, string> = {};
+      
+      for (const item of compareItemsFromRedux) {
+        if (item.categoryId) {
+          try {
+            const response = await fetch(`/api/categories/${item.categoryId}`);
+            if (response.ok) {
+              const data = await response.json();
+              categories[item.categoryId] = data.name || 'Category';
+            }
+          } catch (error) {
+            console.error(`Error fetching category for ID ${item.categoryId}:`, error);
+          }
+        }
+      }
+      
+      setCategoryNames(categories);
+    };
+
+    if (compareItemsFromRedux.length > 0) {
+      fetchCategoryNames();
+    }
   }, [compareItemsFromRedux]);
 
   // Convert Redux compare items to CompareProduct format
@@ -88,14 +144,15 @@ export default function Compare() {
     price: item.price,
     oldPrice: item.oldPrice,
     stock: item.stock || 'In stock',
-    rating: productRatings[item.id] || getRandomRating(),
+    rating: productRatings[item.id]?.rating,
+    ratingLabel: productRatings[item.id]?.label || 'Loading...',
     fabric: item.fabric || 'Premium Cotton',
     colors: item.colors || ['Black', 'White', 'Blue'],
     weight: item.weight || '200g',
     brand: item.brand || 'Premium Brand',
     image: item.image || '/assets/image/placeholder.png',
     categoryId: item.categoryId,
-    categoryName: item.categoryName,
+    categoryName: categoryNames[item.categoryId || 0] || item.categoryName,
   }));
 
   const handleRemoveProduct = (id: number) => {
@@ -248,15 +305,22 @@ export default function Compare() {
                 </div>
 
                 <div className="row-height border-b border-slate-200 flex items-center gap-1 pl-6 min-h-12">
-                  {Array(Math.floor(product.rating || 0))
-                    .fill(null)
-                    .map((_, i) => (
-                      <Star key={i} size={18} className="fill-yellow-400 text-yellow-400" />
-                    ))}
-                  {(product.rating || 0) % 1 >= 0.5 && (
-                    <Star size={18} className="fill-yellow-400 text-yellow-400 opacity-50" />
+                  {product.rating !== null && product.rating !== undefined && (
+                    <>
+                      {Array(Math.floor(product.rating))
+                        .fill(null)
+                        .map((_, i) => (
+                          <Star key={i} size={18} className="fill-yellow-400 text-yellow-400" />
+                        ))}
+                      {product.rating % 1 >= 0.5 && (
+                        <Star size={18} className="fill-yellow-400 text-yellow-400 opacity-50" />
+                      )}
+                      <span className="text-gray-600">{product.ratingLabel}</span>
+                    </>
                   )}
-                  <span className="text-gray-600">({product.rating || 0})</span>
+                  {(product.rating === null || product.rating === undefined) && (
+                    <span className="text-gray-600">{product.ratingLabel}</span>
+                  )}
                 </div>
 
                 <div className="row-height border-b border-slate-200 flex items-center pl-6 text-sm min-h-12">

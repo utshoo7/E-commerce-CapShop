@@ -133,7 +133,6 @@ export async function POST(request: NextRequest) {
           image: item.image,
         })),
         customerEmail: order.email || "customer@example.com",
-        total: order.total,
         successUrl,
         cancelUrl,
       });

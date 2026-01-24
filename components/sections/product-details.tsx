@@ -13,7 +13,6 @@ import { addToCompare } from "@/store/compareSlice";
 import { ProductImageCarousel } from "@/components/product-image-carousel";
 import { ReviewForm } from "@/components/ReviewForm";
 import { ReviewsList } from "@/components/ReviewsList";
-import { getRandomRating } from "@/lib/rating";
 import { Toaster, toast } from "sonner";
 
 const ProductDetails = ({ product }: { product: Product & { images?: Array<{ id: number; imageUrl: string; order: number }> } }) => {
@@ -25,15 +24,34 @@ const ProductDetails = ({ product }: { product: Product & { images?: Array<{ id:
     const [openReturn, setOpenReturn] = useState(false);
     const [openShare, setOpenShare] = useState(false);
     const [qty, setQty] = useState(1);
-    const [productRating, setProductRating] = useState(0);
+    const [productRating, setProductRating] = useState<number | null>(null);
+    const [ratingLabel, setRatingLabel] = useState<string>("Loading...");
     const [isMounted, setIsMounted] = useState(false);
     const [isLoggedIn, setIsLoggedIn] = useState(false);
     const [showReviewForm, setShowReviewForm] = useState(false);
     const [reviewRefresh, setReviewRefresh] = useState(0);
 
-    // Generate random rating only on client side to avoid hydration mismatch
+    // Fetch actual rating from API
     useEffect(() => {
-        setProductRating(getRandomRating());
+        const fetchProductRating = async () => {
+            try {
+                const response = await fetch(`/api/products/${product.id}/rating`);
+                const data = await response.json();
+                
+                if (data.averageRating !== null) {
+                    setProductRating(data.averageRating);
+                    setRatingLabel(`(${data.averageRating}) - ${data.totalReviews} ${data.totalReviews === 1 ? 'review' : 'reviews'}`);
+                } else {
+                    setProductRating(null);
+                    setRatingLabel("No Reviews Yet");
+                }
+            } catch (error) {
+                console.error("Error fetching rating:", error);
+                setRatingLabel("No Reviews Yet");
+            }
+        };
+
+        fetchProductRating();
         setIsMounted(true);
         checkLoginStatus();
     }, [product.id]);
@@ -105,7 +123,7 @@ const ProductDetails = ({ product }: { product: Product & { images?: Array<{ id:
                         {/* Reviews */}
                         {/* Stars */}
                         <div className="flex items-center gap-1 mt-1">
-                            {Array(Math.floor(productRating))
+                            {productRating !== null && Array(Math.floor(productRating))
                                 .fill(null)
                                 .map((_, i) => (
                                     <Star
@@ -114,13 +132,13 @@ const ProductDetails = ({ product }: { product: Product & { images?: Array<{ id:
                                         className="fill-yellow-400 text-yellow-400"
                                     />
                                 ))}
-                            {productRating % 1 >= 0.5 && (
+                            {productRating !== null && productRating % 1 >= 0.5 && (
                                 <Star
                                     size={18}
                                     className="fill-yellow-400 text-yellow-400 opacity-50"
                                 />
                             )}
-                            <span className="text-sm text-[#6B7280] mt-1">({productRating})</span>
+                            <span className="text-sm text-[#6B7280] mt-1">{ratingLabel}</span>
                         </div>
                         <h1 className="text-2xl md:text-3xl text-gray-900 font-bold">
                             {product.name}
